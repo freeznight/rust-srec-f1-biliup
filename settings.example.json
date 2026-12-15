@@ -1,0 +1,16 @@
+{
+  "streamer_id": "",
+  "room": "",
+  "name": "",
+  "account_hash": "",
+  "publish": false,
+  "tid": 21,
+  "max_part_seconds": 10680,
+  "max_part_bytes": 15000000000,
+  "database": "%APPDATA%/com.hua0512.rust-srec/srec.db",
+  "recordings": "D:/Recordings",
+  "output": "D:/Recordings/Processed",
+  "ffmpeg_dir": "C:/ffmpeg/bin",
+  "biliup": "C:/Tools/biliup/biliup.exe",
+  "cookie_file": "%LOCALAPPDATA%/cookies.json"
+}

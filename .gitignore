@@ -1,0 +1,15 @@
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/settings.example.json
+!/pipeline.template.json
+!/core.py
+!/worker.py
+!/publish.py
+!/render_native.py
+!/merge_native.py
+!/configure.py
+!/install-task.ps1
+!/test_queue.py
+!/test_media.py

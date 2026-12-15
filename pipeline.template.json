@@ -1,0 +1,29 @@
+{
+  "name": "F1 Session Queue",
+  "steps": [
+    {
+      "id": "enqueue_f1",
+      "step": {
+        "type": "inline",
+        "processor": "execute",
+        "config": {
+          "program": "__PYTHON__",
+          "args": [
+            "-X",
+            "utf8",
+            "__ENTRY__",
+            "event",
+            "{session_id}",
+            "{streamer_id}"
+          ]
+        }
+      },
+      "depends_on": [],
+      "timeout_secs": 120,
+      "retry": {
+        "max_attempts": 3,
+        "backoff_secs": 60
+      }
+    }
+  ]
+}
