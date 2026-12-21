@@ -62,6 +62,8 @@ python -X utf8 worker.py status
 - 新建空文件 `PAUSE` 可暂停后续任务，正在进行的步骤会自然结束。移走它再启动计划任务即可恢复。彻底停用时移除 Rust-Srec 会话结束工作流，并在队列空闲时禁用计划任务。
 - Rust-Srec 侧的完成表示会话已交接。Execute 步骤最长 120 秒，总计最多 3 次。编码和上传由独立队列执行。运行期间只在待处理时检查录制端和相关进程。
 
+- 分段尾部的弹幕比介质时长晚 0.500 秒以内时，只在合并和渲染时省略该条，不改写原始 XML。时间线 JSON 按分段记录 `discarded_tail_count` 和 `max_tail_overrun_secs`；更大的越界、负时间或无效时间仍停止处理。
+
 ## 测试和参考
 
 `python -X utf8 -m unittest -v test_queue test_media` 使用临时数据库和本地生成的两段示例视频。测试不注册任务，不连接真实录制库，也不投稿。

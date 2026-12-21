@@ -1,6 +1,6 @@
-import pathlib, sqlite3, os, xml.etree.ElementTree as E, subprocess, math, bisect, json, datetime, sys, copy
+import pathlib, sqlite3, os, xml.etree.ElementTree as E, subprocess, math, bisect, json, datetime, sys
 from PIL import Image, ImageDraw, ImageFont
-from core import ROOT as root, DB
+from core import ROOT as root, DB, segment_danmu
 
 c = sqlite3.connect(DB.as_uri() + "?mode=ro", uri=True)
 out = pathlib.Path(sys.argv[2])
@@ -57,21 +57,13 @@ for i, d, f in c.execute(
     p = pathlib.Path(f)
     p = p if p.is_file() else root / p.name
     x = p.with_suffix(".xml")
-    es = E.parse(x).getroot().findall("d")
-    for e in es:
-        fields = e.get("p", "").split(",")
-        t = float(fields[0])
-        if not 0 <= t <= d:
-            raise ValueError("danmu timestamp out of segment: " + str((i, t, d)))
-        absolute = offset + t
+    events, tail = segment_danmu(x, i, d, offset)
+    for absolute, e in events:
         u = e.get("user", "").strip()
         u = "" if u.lower() in ("null", "none", "unknown", "") or u.isdigit() else u
         rows.append((absolute, u, " ".join((e.text or "").split()), i))
-        el = copy.deepcopy(e)
-        fields[0] = f"{absolute:.3f}"
-        el.set("p", ",".join(fields))
-        merged.append(el)
-    segments.append(dict(index=i, seconds=d, offset=round(offset, 3), count=len(es)))
+        merged.append(e)
+    segments.append(dict(index=i, seconds=d, offset=round(offset, 3), count=len(events), **tail))
     offset += d
 if abs(length - offset) > 0.5:
     raise ValueError("source timeline differs by more than 0.5 seconds")
