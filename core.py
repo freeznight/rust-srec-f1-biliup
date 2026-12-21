@@ -3,6 +3,7 @@
 import os, sys, sqlite3, json, datetime as dt, time, subprocess as sp, uuid, hashlib
 from pathlib import Path
 from contextlib import contextmanager, closing
+import math
 import msvcrt
 import xml.etree.ElementTree as ET
 
@@ -31,6 +32,8 @@ SYNC = "_full_H264_CRF15_SYNC.mp4"
 F1 = "_full_H264_CRF15_chat_F1.mp4"
 XML = "_merged_danmu.xml"
 TL = "_chat_F1_timeline.json"
+# Chat uses wall-clock time; a subsecond tail may outlive the recorded media.
+DANMU_TAIL_TOLERANCE_SECS = 0.500
 
 
 def now():
@@ -166,6 +169,37 @@ def accept(sid, origin):
     return bool(added)
 
 
+def segment_danmu(path, index, duration, offset):
+    """Normalize a segment's XML in memory; a short trailing overrun is omitted."""
+    events = []
+    discarded = 0
+    max_overrun = 0.0
+    for element in ET.parse(path).getroot().findall("d"):
+        fields = element.get("p", "").split(",")
+        try:
+            timestamp = float(fields[0])
+        except ValueError:
+            raise Hold(f"XML invalid timestamp in segment {index}") from None
+        require(math.isfinite(timestamp), f"XML invalid timestamp in segment {index}")
+        require(
+            0 <= timestamp <= duration + DANMU_TAIL_TOLERANCE_SECS,
+            f"XML outside segment {index}",
+        )
+        if timestamp > duration:
+            discarded += 1
+            max_overrun = max(max_overrun, timestamp - duration)
+            continue
+
+        absolute = offset + timestamp
+        fields[0] = f"{absolute:.3f}"
+        element.set("p", ",".join(fields))
+        events.append((absolute, element))
+
+    return events, dict(
+        discarded_tail_count=discarded, max_tail_overrun_secs=round(max_overrun, 3)
+    )
+
+
 def source(s):
     require(OUT.is_dir() and s["rows"] and s["duration"] > 0, "source not ready")
     files = []
@@ -188,12 +222,8 @@ def source(s):
         )
         require(max(p.stat().st_mtime, x.stat().st_mtime) < time.time() - 30, "source settling")
         files.append(p)
-        for e in ET.parse(x).getroot().findall("d"):
-            fields = e.get("p", "").split(",")
-            t = float(fields[0])
-            require(0 <= t <= d, "XML outside segment")
-            fields[0] = f"{offset+t:.3f}"
-            events.append((",".join(fields), e.get("user"), e.text))
+        normalized, _ = segment_danmu(x, i, d, offset)
+        events.extend((e.get("p"), e.get("user"), e.text) for _, e in normalized)
         offset += d
     s["files"] = files
     s["events"] = sorted(events, key=lambda x: float(x[0].split(",")[0]))
