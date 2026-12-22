@@ -118,71 +118,10 @@ S = 2
 W, H = 640, 380
 top = 780
 bottom = 1152 - top
-fonts = pathlib.Path(os.environ["WINDIR"]) / "Fonts"
-f = ImageFont.truetype(str(fonts / "msyh.ttc"), 26 * S)
-nf = ImageFont.truetype(str(fonts / "msyhbd.ttc"), 24 * S)
+from f1_text import F1CardRenderer
 
-
-def tw(s, ft):
-    return ft.getlength(s) / S
-
-
-def wrap(s, limit, first):
-    ls = [""]
-    for ch in s:
-        if ls[-1] and tw(ls[-1] + ch, f) > (first if len(ls) == 1 else limit):
-            ls.append(ch)
-        else:
-            ls[-1] += ch
-    return ls
-
-
-cards = []
-for t, u, m, i in rows:
-    prefix = u + "\uff1a " if u else ""
-    # unusually long nicknames are abbreviated visually; original XML is untouched
-    while tw(prefix, nf) > 220 and len(u) > 1:
-        u = u[:-2] if len(u) > 2 else u[:1]
-        prefix = u + "\u2026\uff1a "
-    pw = tw(prefix, nf)
-    ls = wrap(m, 548, 548 - pw)
-    if len(ls) > 8:
-        ls = ls[:8]
-        ls[-1] = ls[-1][:-1] + "\u2026"
-    w = math.ceil(max(pw + tw(ls[0], f), *(tw(l, f) for l in ls[1:]), 0)) + 20
-    h = 46 + (len(ls) - 1) * 32
-    im = Image.new("RGBA", (w * S, h * S))
-    dr = ImageDraw.Draw(im)
-    dr.rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius=12 * S, fill=(36, 42, 48, 84))
-    dr.text(
-        (10 * S, 23 * S),
-        prefix,
-        font=nf,
-        fill=(155, 230, 222, 255),
-        anchor="lm",
-        stroke_width=1,
-        stroke_fill=(35, 42, 48, 140),
-    )
-    dr.text(
-        (round((10 + pw) * S), 23 * S),
-        ls[0],
-        font=f,
-        fill=(255, 255, 255, 255),
-        anchor="lm",
-        stroke_width=1,
-        stroke_fill=(35, 42, 48, 140),
-    )
-    for j, l in enumerate(ls[1:]):
-        dr.text(
-            (10 * S, (55 + j * 32) * S),
-            l,
-            font=f,
-            fill=(255, 255, 255, 255),
-            anchor="lm",
-            stroke_width=1,
-            stroke_fill=(35, 42, 48, 140),
-        )
-    cards.append((t, im.resize((w, h), Image.Resampling.LANCZOS)))
+card_renderer = F1CardRenderer()
+cards = [(t, card_renderer.card(u, m)) for t, u, m, i in rows]
 
 
 def layout(t):

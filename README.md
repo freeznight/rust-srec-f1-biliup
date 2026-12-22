@@ -67,3 +67,26 @@ python -X utf8 worker.py status
 `python -X utf8 -m unittest -v test_queue test_media` 使用临时数据库和本地生成的两段示例视频。测试不注册任务，不连接真实录制库，也不投稿。
 
 [官方文档](https://docs.srec.rs/) · [API 密钥](https://docs.srec.rs/api/api-keys-mcp) · [Execute](https://docs.srec.rs/reference/processors) · [会话清单定义](https://github.com/hua0512/rust-srec/blob/rust-srec-v0.9.1/rust-srec/crates/srec-core/src/domain/processor.rs) · [biliup 投稿实现](https://github.com/biliup/biliup/blob/v1.3.8/crates/biliup-cli/src/uploader.rs)
+
+
+## F1 表情渲染与可选本地素材
+
+F1 按 Unicode 字素簇绘制文本和表情，保留普通文字符号（含 VS15）；已识别 Emoji 优先使用本地图像资源，否则回退到 Windows Segoe UI Emoji 字体。未知代号保留原文，缺失、损坏或多义图标不阻断渲染。原始 XML、视频时间轴、音频和投稿流程不变。
+
+默认素材根目录为 `render_native.py` 同级 `emoji_assets`，也可用环境变量 `F1_EMOJI_ASSETS` 指定。渲染期间不会联网或自动下载资源。按以下结构放入有权使用的本地素材：
+
+```
+emoji_assets/
+  douyin/
+    info.json                      # {"stickers":[{"display_name":"[...]", "uri":"image.png"}]}
+    static/
+      image.png
+  twemoji-v17.0.3.zip                # Twemoji v17.0.3 官方源码 ZIP
+  fonts/                           # 可选：有相应许可的备用 TTF
+```
+
+标准 Emoji 可使用 [Twemoji v17.0.3 官方源码压缩包](https://github.com/jdecked/twemoji/releases/tag/v17.0.3) 中的 assets/72x72 PNG。保留署名及许可证：Twemoji graphics by Twitter and contributors，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，见 [LICENSE-GRAPHICS](https://github.com/jdecked/twemoji/blob/v17.0.3/LICENSE-GRAPHICS)。可选字体也应保留其相应许可文件。
+
+**本仓库不打包或下载抖音原素材及元数据。** 请只导入有权使用的资源。代号必须与本地表情名称精确匹配，图标文件必须位于 static 目录内；未知代号以文字显示，不猜测语义。
+
+运行 `python -m unittest test_f1_text -v` 可进行离线表情测试。
