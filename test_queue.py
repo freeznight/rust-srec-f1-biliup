@@ -17,7 +17,7 @@ def fixture():
         root = home / "media"
         out = root / "out"
         out.mkdir(parents=True)
-        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure"):
+        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure", "f1_text"):
             shutil.copyfile(base / (f + ".py"), home / (f + ".py"))
         shutil.copyfile(base / "pipeline.template.json", home / "pipeline.template.json")
         cfg = json.loads((base / "settings.example.json").read_text(encoding="utf8"))

@@ -13,3 +13,5 @@
 !/install-task.ps1
 !/test_queue.py
 !/test_media.py
+!/f1_text.py
+!/test_f1_text.py
