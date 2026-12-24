@@ -121,3 +121,7 @@ emoji_assets/
 **本仓库不打包或下载抖音原素材及元数据。** 请只导入有权使用的资源。代号必须与本地表情名称精确匹配，图标文件必须位于 static 目录内；未知代号以文字显示，不猜测语义。
 
 运行 `python -m unittest test_f1_text -v` 可进行离线表情测试。
+
+## v0.3 development preview
+
+[Local content catalog and workbench](docs/catalog.md) adds indexed recording/clip libraries, independent platform receipt history, version-bound local reviews, pagination and protected media preview. The AI candidate pipeline and publishing adapters remain separate; this is not the full v0.3 release.
