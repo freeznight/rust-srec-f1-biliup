@@ -32,3 +32,10 @@
 !/.github/workflows/
 !/.github/workflows/tests.yml
 !/LICENSE
+!/content_catalog.py
+!/catalog_import.py
+!/workbench.py
+!/test_content_catalog.py
+!/test_workbench.py
+!/benchmark_catalog.py
+!/docs/catalog.md

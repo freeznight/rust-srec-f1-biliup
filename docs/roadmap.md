@@ -2,7 +2,7 @@
 
 **v0.2:** stabilized recording and post-processing. The read-only monitor is a preview, not a complete content-management application.
 
-**v0.3:** unified catalog, review workspace and optional AI clipping.
+**v0.3:** unified catalog, review workspace and optional AI clipping. [Catalog/workbench development preview](catalog.md) implemented; independent posting and automated clipping remain pending.
 
 - [ ] P0 Unified catalog: session → clip → render version → per-platform receipt; idempotent legacy import.
 - [ ] P0 Content workspace: recording/clip tabs, date/streamer/session/status/keyword filters, pagination and lazy previews; persistent review and batch selection.
