@@ -1,8 +1,25 @@
-# Rust-Srec F1 · Windows 直播录像后处理
+# Live Content Pipeline · Rust-Srec F1
+
+**本地优先的直播内容生产流水线** | A local-first Windows pipeline for recorded livestreams, danmu rendering and guarded publishing.
+
+[架构](docs/architecture.md) · [更新记录](CHANGELOG.md) · [路线图](docs/roadmap.md) · [第三方组件](THIRD_PARTY_NOTICES.md) · [MIT](LICENSE)
+
+- **可复查的录播后处理**：时间轴合并、越界弹幕跳过并记账、可选降噪及轻量音量平衡、F1 动态弹幕和本地 Emoji。
+- **可靠投稿**：会话去重、文件完整性校验、B站回执对账；已开始的投稿不盲目重试。
+- **独立本地工作流**：录像和原始 XML 不改动，结果、日志及账本保留本地。
+
+| 模块 | 当前范围 |
+|---|---|
+| 自动录播后处理与 B 站投稿 | v0.2 整理版；默认只在本地处理 |
+| Studio 状态页 | 只读预览，暂非完整内容工作台 |
+| AI 转写、对齐、高光切片、字幕和封面 | 已有本地实验；下一阶段整合 |
+| 抖音、快手适配 | 实验中；尚非正式发行功能 |
+
+**English:** The recorder remains independent. After a closed session, this project validates segment boundaries, merges synchronized media, optionally preprocesses audio, renders F1 danmu, and can submit authorized recordings through a separately installed Bilibili uploader. Public submission is disabled by default.
 
 Rust-Srec 在一场直播结束时把会话 ID 交给本机队列。程序按分段顺序合并录像，保留原音频时间关系并做异步重采样，合并 XML，再渲染左下角动态弹幕。可选用 biliup 将完成的 F1 版以公开转载方式提交到 B 站。
 
-**默认只做本地处理。** 一个实例绑定一个直播间和一个投稿账号。请先确认录像与弹幕的发布授权。此仓库不含账号、录像、真实会话清单或投稿账本。
+**默认只做本地处理。** 一个实例绑定明确授权的直播间列表和一个投稿账号。请先确认录像与弹幕的发布授权。此仓库不含账号、录像、真实会话清单或投稿账本。
 
 ## 运行条件
 
@@ -42,6 +59,20 @@ python -X utf8 worker.py status
 
 补处理一场用 `python -X utf8 worker.py one UUID`。批量补处理时将明确选定的 UUID 字符串数组写入本地 `history.json`，运行 `python -X utf8 worker.py history`。无需定时扫描录像盘。
 
+## v0.2 新增配置
+
+- `audio_preprocess`：新安装示例默认开启；旧配置未声明时保持音频直通。同步合并后进行音频专用处理（降噪、受限响度调整、高频瞬态保护），生成独立 M4A 与 JSON 收据，原始音频内容不覆盖。若处理后时长或输入身份不匹配，停止渲染而非猜测。
+- `additional_rooms`：可选数组，每项填写 `streamer_id`、`name`、`room`，以及可选 `since_ms`（Unix 毫秒，下限）。与原有顶层房间配置合并为明确授权名单，第二个及后续房间使用独立会话目录。发布开关及账号仍是实例级，开启前逐一确认全部房间权限。
+- 对已验证的分段区间，有限但落在区间外的弹幕不进入派生成片；记录 `outside_events` 及每段原始/有效/跳过数。无效或非有限的时间戳仍会报错。该规则不修复源视频内部的时间戳断点。
+
+### 可选 Studio 只读预览
+
+```powershell
+python -X utf8 studio_preview.py --clips-root "D:/ClipWork"
+```
+
+访问 `http://127.0.0.1:7221/`。可不提供切片目录；默认读取本项目的 `sessions.sqlite3`，只读、无公开投稿或配置写入控制。每类展示最近100条，手动刷新。它不是未来的可编辑验收工作台，也不支持跨平台投稿状态同步。
+
 ## 启用公开投稿
 
 用 biliup 登录后，在配置中填写可执行文件和登录文件路径。运行 `python -X utf8 configure.py account` 取得本地账号校验值，写到 `account_hash`。检查所有待发场次，确认授权后把 `publish` 改为 JSON 布尔值 `true`，再次运行 `configure.py validate` 并启动队列。**开启会提交已有的 ready 场次**。
@@ -64,7 +95,7 @@ python -X utf8 worker.py status
 
 ## 测试和参考
 
-`python -X utf8 -m unittest -v test_queue test_media` 使用临时数据库和本地生成的两段示例视频。测试不注册任务，不连接真实录制库，也不投稿。
+`python -X utf8 -m unittest -v test_queue test_media test_f1_text test_audio_preprocess test_studio_preview` 使用临时数据库和本地生成的两段示例视频。测试不注册任务，不连接真实录制库，也不投稿。
 
 [官方文档](https://docs.srec.rs/) · [API 密钥](https://docs.srec.rs/api/api-keys-mcp) · [Execute](https://docs.srec.rs/reference/processors) · [会话清单定义](https://github.com/hua0512/rust-srec/blob/rust-srec-v0.9.1/rust-srec/crates/srec-core/src/domain/processor.rs) · [biliup 投稿实现](https://github.com/biliup/biliup/blob/v1.3.8/crates/biliup-cli/src/uploader.rs)
 

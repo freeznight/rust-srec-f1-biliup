@@ -1,6 +1,7 @@
 import pathlib, sqlite3, os, xml.etree.ElementTree as E, subprocess, math, bisect, json, datetime, sys, copy
 from PIL import Image, ImageDraw, ImageFont
-from core import ROOT as root, DB
+from core import ROOT as root, DB, settings
+from danmu_bounds import classify
 
 c = sqlite3.connect(DB.as_uri() + "?mode=ro", uri=True)
 out = pathlib.Path(sys.argv[2])
@@ -46,9 +47,15 @@ log = out / (name + "_chat_F1_render.log")
 for f in [dest, partial, xmlout, manifest, log]:
     if f.exists():
         raise FileExistsError(f)
+audio = out / (name + "_audio_preprocessed.m4a")
+audio_receipt = None
+if settings().get("audio_preprocess", False) is True:
+    from audio_preprocess import process_file
+    audio_receipt = process_file(src, audio)
 rows = []
 offset = 0.0
 segments = []
+outside = []
 merged = E.Element("i")
 for i, d, f in c.execute(
     "select segment_index,duration_secs,file_path from session_segments where session_id=? order by segment_index",
@@ -60,9 +67,10 @@ for i, d, f in c.execute(
     es = E.parse(x).getroot().findall("d")
     for e in es:
         fields = e.get("p", "").split(",")
-        t = float(fields[0])
-        if not 0 <= t <= d:
-            raise ValueError("danmu timestamp out of segment: " + str((i, t, d)))
+        t, valid = classify(e.get("p", ""), d)
+        if not valid:
+            outside.append({"segment": i, "timestamp": t, "duration": d})
+            continue
         absolute = offset + t
         u = e.get("user", "").strip()
         u = "" if u.lower() in ("null", "none", "unknown", "") or u.isdigit() else u
@@ -71,7 +79,8 @@ for i, d, f in c.execute(
         fields[0] = f"{absolute:.3f}"
         el.set("p", ",".join(fields))
         merged.append(el)
-    segments.append(dict(index=i, seconds=d, offset=round(offset, 3), count=len(es)))
+    skipped = sum(1 for event in outside if event["segment"] == i)
+    segments.append(dict(index=i, seconds=d, offset=round(offset, 3), count=len(es)-skipped, raw_count=len(es), skipped_outside=skipped))
     offset += d
 if abs(length - offset) > 0.5:
     raise ValueError("source timeline differs by more than 0.5 seconds")
@@ -88,6 +97,9 @@ with manifest.open("x", encoding="utf-8") as fp:
             source_sum=offset,
             danmu_count=len(rows),
             segments=segments,
+            outside_events=outside,
+            audio_preprocess=audio_receipt["identity"]["algorithm"] if audio_receipt else "passthrough",
+            audio_preprocess_receipt=audio.with_suffix(".json").name if audio_receipt else None,
             style=dict(
                 name="F1",
                 background_rgba=[36, 42, 48, 84],
@@ -100,6 +112,7 @@ with manifest.open("x", encoding="utf-8") as fp:
         fp,
         indent=2,
     )
+print("DANMU OUTSIDE", len(outside), outside[:20], flush=True)
 print(
     "TIMELINE",
     name,
@@ -119,17 +132,25 @@ W, H = 640, 380
 top = 780
 bottom = 1152 - top
 from f1_text import F1CardRenderer
+from f1_timeline import visible_indices
+from functools import lru_cache
 
 card_renderer = F1CardRenderer()
-cards = [(t, card_renderer.card(u, m)) for t, u, m, i in rows]
+times = [r[0] for r in rows]
+
+@lru_cache(maxsize=16)
+def card(idx):
+    _, u, m, _ = rows[idx]
+    return card_renderer.card(u,m)
 
 
+@lru_cache(maxsize=4)
 def layout(t):
-    ids = [i for i, (s, im) in enumerate(cards) if s <= t + 1e-7 and t < s + 25][-4:]
+    ids = visible_indices(times, t)
     y = bottom
     ret = {}
     for i in reversed(ids):
-        yy = y - cards[i][1].height
+        yy = y - card(i).height
         if yy < 4:
             break
         ret[i] = yy
@@ -140,25 +161,24 @@ def layout(t):
 bounds = sorted(
     set(
         [0.0, length]
-        + [t for t, im in cards if 0 < t < length]
-        + [t + 25 for t, im in cards if 0 < t + 25 < length]
+        + [t for t in times if 0 < t < length]
+        + [t + 25 for t in times if 0 < t + 25 < length]
     )
 )
-states = [layout(t) for t in bounds]
 cache = {}
 
 
 def overlay(t):
     j = max(0, bisect.bisect_right(bounds, t) - 1)
-    now = states[j]
-    prev = states[j - 1] if j else layout(-0.001)
+    now = layout(bounds[j])
+    prev = layout(bounds[j - 1]) if j else layout(-0.001)
     z = min(1, max(0, (t - bounds[j]) / 0.32))
     q = 1 - (1 - z) ** 3
     if z >= 1 and j in cache:
         return cache[j]
     result = Image.new("RGBA", (W, H))
     for i in sorted(set(now) | set(prev)):
-        im = cards[i][1]
+        im = card(i)
         a = prev.get(i)
         b = now.get(i)
         if a is None:
@@ -205,12 +225,13 @@ with log.open("x", encoding="utf-8") as err:
         str(fps),
         "-i",
         "pipe:0",
+        *(["-i", str(audio)] if audio_receipt else []),
         "-filter_complex",
         f"[0:v][1:v]overlay=0:{top}:format=auto:eof_action=pass,format=yuv420p[v]",
         "-map",
         "[v]",
         "-map",
-        "0:a:0",
+        "2:a:0" if audio_receipt else "0:a:0",
         "-t",
         str(length),
         "-c:v",
@@ -230,7 +251,7 @@ with log.open("x", encoding="utf-8") as err:
         str(partial),
     ]
     proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE, stderr=err, creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        cmd, stdin=subprocess.PIPE, stderr=err, creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS, encoding=None, text=False
     )
     try:
         for k in range(math.ceil(length * fps)):
@@ -240,7 +261,13 @@ with log.open("x", encoding="utf-8") as err:
                 print(line, flush=True)
                 err.write(line + "\n")
                 err.flush()
-    finally:
+    except BaseException:
+        proc.stdin.close()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait()
+        raise
+    else:
         proc.stdin.close()
     rc = proc.wait()
 if rc:
@@ -252,5 +279,7 @@ v = next(s for s in finalinfo["streams"] if s["codec_type"] == "video")
 assert (v["codec_name"], v["width"], v["height"]) == ("h264", 720, 1280)
 a = next(s for s in finalinfo["streams"] if s["codec_type"] == "audio")
 assert a["codec_name"] == "aac"
+if audio_receipt:
+    assert abs(float(a["duration"]) - min(length, audio_receipt["output_audio_duration"])) <= 0.06, "preprocessed audio duration mismatch"
 partial.rename(dest)
 print("DONE", dest.name, vd, dest.stat().st_size, flush=True)

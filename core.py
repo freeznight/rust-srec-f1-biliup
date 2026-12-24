@@ -5,6 +5,7 @@ from pathlib import Path
 from contextlib import contextmanager, closing
 import msvcrt
 import xml.etree.ElementTree as ET
+from danmu_bounds import classify
 
 HOME = Path(__file__).resolve().parent
 
@@ -122,23 +123,41 @@ def lock():
             msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
 
 
+def authorized_rooms():
+    cfg = settings()
+    extra = cfg.get("additional_rooms", [])
+    require(isinstance(extra, list), "additional_rooms must be a list")
+    rooms = {}
+    for room in [cfg, *extra]:
+        require(isinstance(room, dict) and all(isinstance(room.get(k), str) and room[k] for k in ("streamer_id", "room", "name")), "invalid room configuration")
+        require(type(room.get("since_ms", 0)) is int and room.get("since_ms", 0) >= 0, "invalid since_ms")
+        require(room["streamer_id"] not in rooms, "duplicate room")
+        require(str(uuid.UUID(room["streamer_id"])) == room["streamer_id"], "invalid streamer id")
+        rooms[room["streamer_id"]] = room
+    return rooms
+
+
 def meta(sid):
     require(str(uuid.UUID(sid)) == sid, "invalid id")
-    conf = settings()
+    rooms = authorized_rooms()
     with closing(ro()) as c:
         s = c.execute(
             """select l.id,l.start_time,l.end_time,l.streamer_id,l.streamer_name,l.titles,t.name,t.url,t.deleted_at from live_sessions l join streamers t on t.id=l.streamer_id where l.id=?""",
             (sid,),
         ).fetchone()
         require(s and s["end_time"] and s["end_time"] >= s["start_time"], "session not closed")
+        conf = rooms.get(s["streamer_id"])
         require(
-            s["streamer_id"] == conf["streamer_id"]
+            conf is not None
+            and s["start_time"] >= conf.get("since_ms", 0)
+            and s["streamer_id"] == conf["streamer_id"]
             and s["url"] == conf["room"]
             and s["deleted_at"] is None
             and s["name"] == s["streamer_name"] == conf["name"],
             "room outside authorization",
         )
         s = dict(s)
+        s["room"] = conf["room"]
         s["stamp"] = when(s["start_time"]).strftime("%Y%m%d_%H%M")
         s["title"] = s["name"] + " " + when(s["start_time"]).strftime("%Y-%m-%d %H:%M") + " 场"
         s["original"] = " / ".join(
@@ -171,6 +190,7 @@ def source(s):
     files = []
     offset = 0.0
     events = []
+    outside = []
     for expected, (i, d, n, f, done) in enumerate(s["rows"]):
         require(done and i == expected and d and d > 0 and n > 0, "incomplete segment")
         p = Path(f)
@@ -190,12 +210,17 @@ def source(s):
         files.append(p)
         for e in ET.parse(x).getroot().findall("d"):
             fields = e.get("p", "").split(",")
-            t = float(fields[0])
-            require(0 <= t <= d, "XML outside segment")
+            t, valid = classify(e.get("p", ""), d)
+            if not valid:
+                outside.append({"segment": i, "timestamp": t, "duration": d})
+                continue
             fields[0] = f"{offset+t:.3f}"
             events.append((",".join(fields), e.get("user"), e.text))
         offset += d
     s["files"] = files
+    s["outside_events"] = outside
+    if outside:
+        note(s["id"], f"danmu outside segment: omitted {len(outside)}; first 20={outside[:20]}")
     s["events"] = sorted(events, key=lambda x: float(x[0].split(",")[0]))
     return s
 
@@ -254,6 +279,7 @@ def verify(s, folder):
     )
     actual = [(e.get("p"), e.get("user"), e.text) for e in ET.parse(xml).getroot().findall("d")]
     require(actual == s["events"] and len(actual) == j["danmu_count"], "merged XML mismatch")
+    require(j.get("outside_events", []) == s.get("outside_events", []), "outside event receipt mismatch")
     return f1
 
 
@@ -276,9 +302,10 @@ if __name__ == "__main__":
     sid = sys.argv[2]
     try:
         require(sys.argv[1] == "event", "bad invocation")
-        if sys.argv[3] != settings()["streamer_id"]:
+        if sys.argv[3] not in authorized_rooms():
             note(sid, "ignored other streamer")
             sys.exit(0)
+        require(meta(sid)["streamer_id"] == sys.argv[3], "event streamer mismatch")
         accept(sid, "execute")
         enqueue_task()
         print("F1 queued", sid)

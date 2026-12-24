@@ -1,6 +1,6 @@
 """Offline Windows fixtures. No task registration, network or user DB access."""
 
-import json, subprocess, shutil, sys, unittest, uuid, tempfile, sqlite3
+import json, subprocess, shutil, sys, unittest, uuid, tempfile, sqlite3, os, time
 from pathlib import Path
 from unittest.mock import patch
 from contextlib import closing
@@ -17,7 +17,9 @@ def fixture():
         root = home / "media"
         out = root / "out"
         out.mkdir(parents=True)
-        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure", "f1_text"):
+        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure", "f1_text", "f1_timeline", "danmu_bounds", "audio_preprocess", "audio_native", "encoding_f1"):
+            if not (base / (f + ".py")).exists():
+                continue
             shutil.copyfile(base / (f + ".py"), home / (f + ".py"))
         shutil.copyfile(base / "pipeline.template.json", home / "pipeline.template.json")
         cfg = json.loads((base / "settings.example.json").read_text(encoding="utf8"))
@@ -77,6 +79,67 @@ class Tests(unittest.TestCase):
         self.p = self.f.p
         self.sid = self.f.sid
         self.c.accept(self.sid, "history")
+
+    def test_outside_events_are_omitted_and_diagnosed(self):
+        p = self.c.ROOT / "boundary.flv"
+        p.write_bytes(b"fixture")
+        xml = p.with_suffix(".xml")
+        xml.write_text('<i><d p="-1,1">before</d><d p="0,1">start</d><d p="10,1">end</d><d p="16.8,1">after</d></i>',encoding="utf8")
+        for file in (p, xml):
+            os.utime(file, (time.time()-100,)*2)
+        with closing(sqlite3.connect(self.c.DB)) as db:
+            db.execute("insert into session_segments values(?,?,?,?,?,1)",(self.sid,0,10,p.stat().st_size,str(p)))
+            db.commit()
+        actual=self.c.source(self.c.meta(self.sid))
+        self.assertEqual([t[2] for t in actual['events']],['start','end'])
+        self.assertEqual([t['timestamp'] for t in actual['outside_events']],[-1,16.8])
+        self.assertTrue(xml.read_text(encoding="utf8").endswith('after</d></i>'))
+
+    def test_nonfinite_timestamp_rejected(self):
+        p=self.c.ROOT/'bad.flv';p.write_bytes(b'fixture');x=p.with_suffix('.xml')
+        x.write_text('<i><d p="NaN,1">bad</d></i>',encoding='utf8')
+        for file in (p,x):os.utime(file,(time.time()-100,)*2)
+        with closing(sqlite3.connect(self.c.DB)) as db:
+            db.execute("insert into session_segments values(?,?,?,?,?,1)",(self.sid,0,10,p.stat().st_size,str(p)));db.commit()
+        with self.assertRaises((ValueError,self.c.Hold)):
+            self.c.source(self.c.meta(self.sid))
+
+    def test_metadata_date_independent_of_windows_codepage(self):
+        from datetime import datetime
+        class AsciiFormatOnly(datetime):
+            def __format__(self, spec):
+                spec.encode('ascii')
+                return super().__format__(spec)
+        date=AsciiFormatOnly(2026,12,24,9,30)
+        with patch.object(self.p,'when',return_value=date):
+            args=self.p.arguments(self.c.meta(self.sid),[],"cover.jpg")
+        self.assertIn("2026\u5e7412\u670824\u65e5 09:30",args[args.index('--desc')+1])
+
+    def test_multiple_rooms_exact_identity_and_source(self):
+        extra=dict(streamer_id=str(uuid.uuid4()), name="Fixture2", room="https://example.invalid/second", since_ms=1000000)
+        other=str(uuid.uuid4())
+        with closing(sqlite3.connect(self.c.DB)) as db:
+            db.execute("insert into streamers values(?,?,?,NULL,'NOT_LIVE')",(extra['streamer_id'],extra['name'],extra['room']))
+            db.execute("insert into live_sessions values(?,?,?,1000001,1016000,'[]')",(other,extra['streamer_id'],extra['name']));db.commit()
+        cfg=dict(self.f.cfg,additional_rooms=[extra]);(self.f.home/'settings.json').write_text(json.dumps(cfg),encoding='utf8')
+        s=self.c.meta(other)
+        self.assertEqual(s['room'],extra['room'])
+        self.assertIn(extra['room'],self.p.arguments(s,[],"cover.jpg"))
+        self.assertTrue(self.c.accept(other,'execute'))
+        cfg['additional_rooms'][0]['since_ms']=1000002
+        (self.f.home/'settings.json').write_text(json.dumps(cfg),encoding='utf8')
+        with self.assertRaises(self.c.Hold):self.c.meta(other)
+        cfg['additional_rooms']=[dict(extra,room='https://example.invalid/wrong')]
+        (self.f.home/'settings.json').write_text(json.dumps(cfg),encoding='utf8')
+        with self.assertRaises(self.c.Hold):self.c.meta(other)
+
+    def test_settling_retries_only_temporary_settling(self):
+        with patch.object(self.w,'meta',return_value={}),patch.object(self.w,'source',side_effect=[self.c.Hold('source settling'),{'ok':True}]),patch.object(self.w.time,'sleep') as sleep:
+            self.assertEqual(self.w.settled_source(self.sid),{'ok':True})
+            sleep.assert_called_once_with(5)
+        with patch.object(self.w,'meta',return_value={}),patch.object(self.w,'source',side_effect=self.c.Hold('source missing/duplicate/size')),patch.object(self.w.time,'sleep') as sleep:
+            with self.assertRaises(self.c.Hold):self.w.settled_source(self.sid)
+            sleep.assert_not_called()
 
     def test_duplicate(self):
         self.c.update(self.sid, "submitted", bv="BV0000000000")
