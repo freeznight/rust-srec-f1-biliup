@@ -32,3 +32,18 @@ The validator uses stable transcript indices; arbitrary invalid IDs or intervals
 Unit tests cover source/model identity, busy GPU admission, permitted completed sessions, candidate timing and no fixed count, alignment fallbacks and exact text, subtitle positions, and a synthetic silent-video full local render with correctly sized covers and identical audio. Real GPU end-to-end integration on an idle device is required before calling the new CLI stable. Earlier isolated model tests and cached/legacy transcript evidence are not a substitute for that test.
 
 Retrospective prefilter experiment on one privately authorized 7,805 s transcript: lowering the score threshold to 0.55 selected 108 windows covering 67% of the recording. At 0.90, 45 windows covered 32%; each of seven previously selected windows had at least 50% overlap, mean coverage 71.9%. This is a single-scene recall proxy, not semantic accuracy and not justification for automatically publishing 45 clips.
+
+### Optional per-stage Python environments
+
+Native ASR wheels and alignment dependencies can have different Python ABI requirements. Configure `stage_runtimes` in the private queue profile using script names (`clip_asr.py`, `clip_prepare.py`, `clip_render.py`) and optional `python`, `prepend_path`, and `pythonpath` fields. `python` is the full path to the interpreter; `prepend_path` lists existing native DLL directories; `pythonpath` lists existing Python dependency directories and replaces inherited PYTHONPATH for that stage. Other stages inherit the queue interpreter and environment. These settings apply only to child processes; no global PATH changes or installation are made. Keep machine-specific paths out of the versioned profile.
+
+Example (use your own compatible environments):
+
+```json
+{
+  "stage_runtimes": {
+    "clip_asr.py": {"python": "C:/env/asr/python.exe", "prepend_path": ["C:/env/cuda/bin"]},
+    "clip_prepare.py": {"python": "C:/env/align/python.exe", "pythonpath": ["D:/PythonDeps/align-extra"]}
+  }
+}
+```

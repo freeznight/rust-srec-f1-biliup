@@ -1,5 +1,5 @@
 """Optional private post-recording clip queue; no uploader, defaults to no allowed rooms."""
-import argparse,datetime,json,sqlite3,subprocess,sys,time,uuid,msvcrt
+import argparse,datetime,json,sqlite3,subprocess,sys,time,uuid,msvcrt,os
 from pathlib import Path
 from contextlib import closing,contextmanager
 from asr_profile import require_idle_gpu
@@ -58,6 +58,25 @@ def gate(root):
         finally:h.seek(0);msvcrt.locking(h.fileno(),msvcrt.LK_UNLCK,1)
 class DeferredGPU(RuntimeError):pass
 
+def stage_process(profile,name,scripts,args):
+    # Native wheels may require distinct Python ABIs; keep DLL and module search paths process-local.
+    options=profile.get("stage_runtimes",{}).get(name,{})
+    executable=sys.executable
+    if "python" in options:
+        p=Path(options["python"]).resolve(strict=True)
+        if not p.is_file():raise ValueError("stage python must be a file")
+        executable=p
+    env=os.environ.copy()
+    def folders(key):
+        paths=[Path(p).resolve(strict=True) for p in options.get(key,[])]
+        if any(not p.is_dir() for p in paths):raise ValueError("stage search paths must be directories")
+        return [str(p) for p in paths]
+    if "prepend_path" in options:
+        env["PATH"]=os.pathsep.join(folders("prepend_path")+[env.get("PATH","")])
+    if "pythonpath" in options:
+        env["PYTHONPATH"]=os.pathsep.join(folders("pythonpath"))
+    return [executable,"-X","utf8",str(scripts/name),*map(str,args)],env
+
 def run_once(profile):
     root,roots,allowed=check_config(profile);scripts=Path(__file__).resolve().parent
     with gate(root):
@@ -77,7 +96,8 @@ def run_once(profile):
                 if uses_gpu:
                     try:require_idle_gpu()
                     except RuntimeError as exc:raise DeferredGPU(str(exc)) from exc
-                subprocess.run([sys.executable,"-X","utf8",str(scripts/name),*map(str,args)],check=True,cwd=scripts)
+                cmd,env=stage_process(profile,name,scripts,args)
+                subprocess.run(cmd,check=True,cwd=scripts,env=env)
             try:
                 if not (task/"transcript.json").is_file():
                     args=["--source",j["source"],"--task",task,"--session-id",j["sid"],"--title",j["title"],"--bv",j["bv"],"--model-dir",profile["asr_model_dir"],"--vad-model",profile["vad_model"],"--provider",profile.get("provider","cuda"),"--session-db",profile["session_db"]]

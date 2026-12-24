@@ -15,3 +15,25 @@ class QueueTests(unittest.TestCase):
     c.execute('create table sessions(sid text,status text,path text,title text,bv text)');c.execute('insert into sessions values(?,?,?,?,?)',(SID,'submitted',str(f),'Demo',None));c.execute('insert into sessions values(?,?,?,?,?)',(OTHER,'ready',str(f),'Other',None))
    profile=dict(recording_ledger=str(l),session_db=str(s),recording_roots=[str(r)],work_root=str(w),allowed_rooms=[dict(streamer_id=ROOM,since_ms=10000000,prefix='')])
    self.assertEqual(len(discover(profile)),1);self.assertEqual(len(discover(profile)),0);self.assertEqual(len(list(w.glob('*/job.json'))),1);self.assertTrue(recording_active(profile))
+
+class RuntimeTests(unittest.TestCase):
+ def test_stage_specific_runtime_and_no_global_environment_mutation(self):
+  import os,sys
+  from clip_queue import stage_process
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d); extra=p/'cuda'; extra.mkdir(); pydeps=p/'deps'; pydeps.mkdir()
+   env_before=os.environ.copy()
+   profile={'stage_runtimes':{'clip_asr.py':{'python':sys.executable,'prepend_path':[str(extra)],'pythonpath':[str(pydeps)]}}}
+   cmd,env=stage_process(profile,'clip_asr.py',p,['--check'])
+   self.assertEqual(Path(cmd[0]),Path(sys.executable).resolve())
+   self.assertEqual(cmd[-1],'--check')
+   self.assertEqual(env['PATH'].split(os.pathsep)[0],str(extra.resolve()))
+   self.assertEqual(env['PYTHONPATH'],str(pydeps.resolve()))
+   other_cmd,other_env=stage_process(profile,'clip_prepare.py',p,[])
+   self.assertEqual(other_cmd[0],sys.executable)
+   self.assertEqual(other_env,env_before)
+   self.assertEqual(dict(os.environ),env_before)
+ def test_invalid_configured_interpreter_fails_closed(self):
+  from clip_queue import stage_process
+  with tempfile.TemporaryDirectory() as d:
+   with self.assertRaises(OSError):stage_process({'stage_runtimes':{'clip_prepare.py':{'python':str(Path(d)/'missing.exe')}}},'clip_prepare.py',Path(d),[])

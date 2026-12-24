@@ -14,5 +14,6 @@
   "render_profile": "clip_render_profile.example.json",
   "provider": "cuda",
   "render_encoder": "gpu",
-  "candidate_min_score": 0.9
+  "candidate_min_score": 0.9,
+  "stage_runtimes": {}
 }
