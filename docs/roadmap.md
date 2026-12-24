@@ -23,3 +23,5 @@
 **v0.4:** multi-platform adapter contracts and verified end-to-end submission. A local experiment is not stable support: Douyin needs a user-authorized adapter and exact cover verification, Kuaishou requires verified login and successful new-version end-to-end review. Do not ship proprietary third-party software or platform assets without authorization.
 
 Performance target for the future catalog: synthetic 1,000 sessions and 10,000 clips; paginated queries, persistent selection, no full re-render per poll. Publish measured results, not claims in advance.
+
+[Optional AI stage preview](ai-clips.md) implements the local-only pipeline interfaces. GPU integration and semantic-review quality gate remain pending.

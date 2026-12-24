@@ -125,3 +125,5 @@ emoji_assets/
 ## v0.3 development preview
 
 [Local content catalog and workbench](docs/catalog.md) adds indexed recording/clip libraries, independent platform receipt history, version-bound local reviews, pagination and protected media preview. The AI candidate pipeline and publishing adapters remain separate; this is not the full v0.3 release.
+
+[Optional local AI clipping pipeline](docs/ai-clips.md) is a separate development preview: room-scoped queue, resumable FireRed/VAD transcription, provisional candidate windows, explicit semantic selection, Qwen alignment and private platform-format rendering. GPU end-to-end validation remains pending; no production watcher or uploader is enabled by default.
