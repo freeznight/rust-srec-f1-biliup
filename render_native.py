@@ -2,6 +2,7 @@ import pathlib, sqlite3, os, xml.etree.ElementTree as E, subprocess, math, bisec
 from PIL import Image, ImageDraw, ImageFont
 from core import ROOT as root, DB, settings
 from danmu_bounds import classify
+from video_geometry import video_size,overlay_geometry
 
 c = sqlite3.connect(DB.as_uri() + "?mode=ro", uri=True)
 out = pathlib.Path(sys.argv[2])
@@ -39,6 +40,8 @@ def probe(p):
 
 info = probe(src)
 length = float(info["format"]["duration"])
+video_dimensions=video_size(info)
+scaled_w,scaled_h,scaled_top=overlay_geometry(video_dimensions)
 dest = out / (name + "_full_H264_CRF15_chat_F1.mp4")
 partial = out / (name + "_full_H264_CRF15_chat_F1.partial.mp4")
 xmlout = out / (name + "_merged_danmu.xml")
@@ -94,6 +97,7 @@ with manifest.open("x", encoding="utf-8") as fp:
             session=sid,
             source=src.name,
             video_duration=length,
+            video_dimensions=list(video_dimensions),
             source_sum=offset,
             danmu_count=len(rows),
             segments=segments,
@@ -227,7 +231,8 @@ with log.open("x", encoding="utf-8") as err:
         "pipe:0",
         *(["-i", str(audio)] if audio_receipt else []),
         "-filter_complex",
-        f"[0:v][1:v]overlay=0:{top}:format=auto:eof_action=pass,format=yuv420p[v]",
+        (f"[1:v]scale={scaled_w}:{scaled_h}:flags=lanczos[scaled];[0:v][scaled]overlay=0:{scaled_top}:format=auto:eof_action=pass,format=yuv420p[v]"
+         if (scaled_w,scaled_h)!=(W,H) else f"[0:v][1:v]overlay=0:{scaled_top}:format=auto:eof_action=pass,format=yuv420p[v]"),
         "-map",
         "[v]",
         "-map",
@@ -276,7 +281,7 @@ finalinfo = probe(partial)
 vd = float(finalinfo["format"]["duration"])
 assert abs(vd - length) < 0.3, (vd, length)
 v = next(s for s in finalinfo["streams"] if s["codec_type"] == "video")
-assert (v["codec_name"], v["width"], v["height"]) == ("h264", 720, 1280)
+assert (v["codec_name"], v["width"], v["height"]) == ("h264", *video_dimensions)
 a = next(s for s in finalinfo["streams"] if s["codec_type"] == "audio")
 assert a["codec_name"] == "aac"
 if audio_receipt:

@@ -127,3 +127,7 @@ emoji_assets/
 [Local content catalog and workbench](docs/catalog.md) adds indexed recording/clip libraries, independent platform receipt history, version-bound local reviews, pagination and protected media preview. The AI candidate pipeline and publishing adapters remain separate; this is not the full v0.3 release.
 
 [Optional local AI clipping pipeline](docs/ai-clips.md) is a separate development preview: room-scoped queue, resumable FireRed/VAD transcription, provisional candidate windows, explicit semantic selection, Qwen alignment and private platform-format rendering. A short real-media GPU end-to-end smoke test has passed on Windows; longer recording/queue validation remains pending. No production watcher or uploader is enabled by default.
+
+### Native-resolution recording outputs (development)
+
+The merge canvas is chosen from actual segment dimensions (highest pixel area, even-sized for H.264). A homogeneous 720p or 1080p session retains its original dimensions; mixed segments are proportionally fitted to the largest original canvas with padding, never stretched. F1 danmu and subtitle layouts scale proportionally. Cover dimensions remain platform-specific. Re-encoding still uses the configured codecs/quality, so this is not lossless compression. Existing 720p outputs are not overwritten.

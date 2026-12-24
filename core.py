@@ -2,6 +2,7 @@
 
 import os, sys, sqlite3, json, datetime as dt, time, subprocess as sp, uuid, hashlib
 from pathlib import Path
+from video_geometry import checked_size,video_size,canvas_for_parts
 from contextlib import contextmanager, closing
 import msvcrt
 import xml.etree.ElementTree as ET
@@ -225,7 +226,7 @@ def source(s):
     return s
 
 
-def probe(path, expected, tol=0.5):
+def probe(path, expected, tol=0.5, *, expected_size=None, return_size=False):
     require(path.is_file() and path.stat().st_size > 0, "media missing")
     v = json.loads(
         sp.check_output(
@@ -249,7 +250,9 @@ def probe(path, expected, tol=0.5):
     b = by["video"]
     dur = float(v["format"]["duration"])
     require(
-        (b["codec_name"], b["width"], b["height"], a["codec_name"]) == ("h264", 720, 1280, "aac"),
+        b["codec_name"] == "h264" and a["codec_name"] == "aac"
+        and all(n%2==0 for n in checked_size((b["width"],b["height"])))
+        and (expected_size is None or (b["width"],b["height"])==tuple(expected_size)),
         "codec/dimensions",
     )
     require(
@@ -258,7 +261,15 @@ def probe(path, expected, tol=0.5):
         and abs(dur - expected) <= tol,
         "stream timing mismatch",
     )
-    return dur
+    return (dur,(b["width"],b["height"])) if return_size else dur
+
+
+def source_canvas(paths):
+    sizes=[]
+    for p in paths:
+        data=json.loads(sp.check_output([str(FF / "ffprobe.exe"),"-v","error","-select_streams","v:0","-show_entries","stream=codec_type,width,height","-of","json",str(p)],stderr=sp.DEVNULL,creationflags=FLAGS,timeout=90))
+        sizes.append(video_size(data))
+    return canvas_for_parts(sizes)
 
 
 def files(s, folder):
@@ -267,9 +278,11 @@ def files(s, folder):
 
 def verify(s, folder):
     sync, f1, xml, tl = files(s, folder)
-    d = probe(sync, s["duration"])
-    require(abs(probe(f1, s["duration"]) - d) < 0.3, "render length mismatch")
     j = json.loads(tl.read_text(encoding="utf8"))
+    # Old receipt schema is valid only for the original 720p layout.
+    size=checked_size(j.get("video_dimensions",[720,1280]))
+    d = probe(sync, s["duration"],expected_size=size)
+    require(abs(probe(f1, s["duration"],expected_size=size) - d) < 0.3, "render length mismatch")
     require(
         j["session"] == s["id"]
         and j["source"] == sync.name

@@ -25,7 +25,7 @@ class MediaTests(unittest.TestCase):
                             "-f",
                             "lavfi",
                             "-i",
-                            "testsrc2=size=360x640:rate=25",
+                            f"testsrc2=size={720 if i==0 else 1088}x{1280 if i==0 else 1920}:rate=25",
                             "-f",
                             "lavfi",
                             "-i",
@@ -79,6 +79,10 @@ class MediaTests(unittest.TestCase):
                     audio_stamp=(audio.stat().st_mtime_ns,audio.with_suffix(".json").stat().st_mtime_ns)
             video = c.verify(s, c.OUT)
             self.assertTrue(video.is_file())
+            for vpath in (c.files(s,c.OUT)[0],video):
+                meta=json.loads(subprocess.check_output([str(c.FF/'ffprobe.exe'),'-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',str(vpath)]))
+                self.assertEqual((meta['streams'][0]['width'],meta['streams'][0]['height']),(1088,1920))
+            self.assertEqual(json.loads(next(c.OUT.glob('*timeline.json')).read_text(encoding='utf8'))['video_dimensions'],[1088,1920])
             audio=next(c.OUT.glob("*_audio_preprocessed.m4a"))
             self.assertEqual((audio.stat().st_mtime_ns,audio.with_suffix(".json").stat().st_mtime_ns),audio_stamp)
             receipt=json.loads(audio.with_suffix(".json").read_text(encoding="utf8"))
@@ -101,6 +105,24 @@ class MediaTests(unittest.TestCase):
             self.assertIn("preprocessed audio identity mismatch",bad.stderr.decode() if isinstance(bad.stderr,bytes) else bad.stderr)
 
 
+
+class GeometryTests(unittest.TestCase):
+    def test_source_canvas(self):
+        from video_geometry import canvas_for_parts
+        self.assertEqual(canvas_for_parts([(720,1280)]),(720,1280))
+        self.assertEqual(canvas_for_parts([(360,640),(360,640)]),(360,640))
+        self.assertEqual(canvas_for_parts([(720,1280),(1088,1920)]),(1088,1920))
+        self.assertEqual(canvas_for_parts([(1088,1920),(720,1280)]),(1088,1920))
+        self.assertEqual(canvas_for_parts([(721,1279)]),(722,1280))
+        with self.assertRaises(ValueError):canvas_for_parts([(0,1280)])
+        with self.assertRaises(ValueError):canvas_for_parts([])
+    def test_proportional_overlay_and_crop(self):
+        from video_geometry import overlay_geometry,scale_crop
+        self.assertEqual(overlay_geometry((720,1280)),(640,380,780))
+        self.assertEqual(overlay_geometry((1088,1920)),(960,570,1170))
+        self.assertEqual(scale_crop((0,91,720,1051),(720,1280)),(0,91,720,1051))
+        self.assertEqual(scale_crop((0,91,720,1051),(1088,1920)),(0,136,1088,1576))
+        w,h,top=overlay_geometry((1920,1080));self.assertLessEqual(top+h,1080);self.assertLessEqual(w,1920)
 
 if __name__ == "__main__":
     unittest.main()

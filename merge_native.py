@@ -1,5 +1,6 @@
 import pathlib, sqlite3, subprocess, json, datetime, time, csv, sys
 from core import ROOT as root, DB as db
+from video_geometry import canvas_for_parts,video_size
 
 outdir = pathlib.Path(sys.argv[2])
 c = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
@@ -67,6 +68,7 @@ for sid, start, end in sessions:
             result(name, len(rows), expected, "", "", "existing")
             continue
         files = []
+        sizes = []
         for dur, size, path in rows:
             p = pathlib.Path(path)
             if not p.is_file():
@@ -77,6 +79,9 @@ for sid, start, end in sessions:
             if not {"video", "audio"}.issubset({s.get("codec_type") for s in streams}):
                 raise ValueError("missing stream: " + ascii(p.name))
             files.append(p)
+            sizes.append(video_size({"streams":streams}))
+        width,height=canvas_for_parts(sizes)
+        log(f"Native canvas {width}x{height}; source sizes {sizes}")
         log(f"{name} START {len(files)} parts, {expected:.3f}s")
         cmd = [
             "ffmpeg",
@@ -98,7 +103,7 @@ for sid, start, end in sessions:
         for i in range(len(files)):
             filters.extend(
                 [
-                    f"[{i}:v]scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v{i}]",
+                    f"[{i}:v]scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,setpts=PTS-STARTPTS[v{i}]",
                     f"[{i}:a]aresample=48000:async=1000:first_pts=0,aformat=channel_layouts=stereo[a{i}]",
                 ]
             )
@@ -164,7 +169,7 @@ for sid, start, end in sessions:
         v = next(s for s in info["streams"] if s["codec_type"] == "video")
         if (
             v["codec_name"] != "h264"
-            or (v["width"], v["height"]) != (720, 1280)
+            or (v["width"], v["height"]) != (width, height)
             or not any(s["codec_type"] == "audio" for s in info["streams"])
         ):
             raise ValueError("output stream mismatch")

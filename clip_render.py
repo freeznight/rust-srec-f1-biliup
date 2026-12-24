@@ -3,6 +3,7 @@ import argparse,json,math,re,subprocess,sys,hashlib
 from pathlib import Path
 from asr_profile import stat_identity,require_idle_gpu,require_recorder_idle
 from clip_prepare import verify_source
+from video_geometry import video_size,canvas_for_parts
 CID=re.compile(r"clip\d+\Z")
 def read_srt(s):
     def value(v):
@@ -22,7 +23,8 @@ def read_srt(s):
 def ass_time(v):
     n=max(0,round(v*100));h,n=divmod(n,360000);m,n=divmod(n,6000);s,n=divmod(n,100)
     return f"{h}:{m:02}:{s:02}.{n:02}"
-def ass_text(cues,cfg,mobile):
+def ass_text(cues,cfg,mobile,canvas=(720,1280)):
+    play_res_x=max(1,round(1280*canvas[0]/canvas[1]))
     profile=cfg["mobile_safe_v2"] if mobile else {}
     size=profile.get("font_size",cfg["font_size"]);scale=profile.get("scale_x",100);left=profile.get("margin_l",30);right=profile.get("margin_r",30);bottom=profile.get("margin_v",cfg["bottom_margin"])
     vals=[size,scale,left,right,bottom,cfg["outline"]]
@@ -31,7 +33,7 @@ def ass_text(cues,cfg,mobile):
     if not isinstance(font,str) or "," in font or "\n" in font:raise ValueError("invalid font")
     h=f"""[Script Info]
 ScriptType: v4.00+
-PlayResX: 720
+PlayResX: {play_res_x}
 PlayResY: 1280
 WrapStyle: 0
 ScaledBorderAndShadow: yes
@@ -69,6 +71,10 @@ def main():
         if tl.get("session")!=meta.get("sid") or tl.get("source")!=source.name:raise ValueError("F1 source mismatch")
         current=a.f1_source.resolve(strict=True)
         if abs(media_seconds(current)-media_seconds(source))>.3:raise ValueError("F1 duration mismatch")
+    source_dimensions=video_size(probe(source))
+    current_dimensions=video_size(probe(current))
+    if current_dimensions!=source_dimensions:raise ValueError("F1 video dimensions mismatch")
+    width,height=canvas_for_parts([current_dimensions])
     render_identity=stat_identity(current)
     require_recorder_idle(a.session_db)
     if a.encoder=="gpu":require_idle_gpu()
@@ -86,16 +92,17 @@ def main():
         cues=read_srt(srt.read_text(encoding="utf8"));duration=c["duration"]
         if not math.isfinite(duration) or duration<=0 or c["start"]<0 or cues[-1][1]>duration+.003:raise ValueError("invalid clip/cues")
         src=plain/(cid+".mp4")
-        run(["ffmpeg","-hide_banner","-loglevel","error","-n","-ss",f"{c['start']:.3f}","-i",current,"-t",f"{duration:.3f}","-map","0:v:0","-map","0:a:0","-vf","scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1",*enc,"-c:a","aac","-b:a","128k","-movflags","+faststart",src])
+        run(["ffmpeg","-hide_banner","-loglevel","error","-n","-ss",f"{c['start']:.3f}","-i",current,"-t",f"{duration:.3f}","-map","0:v:0","-map","0:a:0","-vf",f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1",*enc,"-c:a","aac","-b:a","128k","-movflags","+faststart",src])
+        if video_size(probe(src))!=(width,height):raise ValueError("clip dimensions mismatch")
         audio=audio_hash(src)
         for target,is_mobile in ((std,False),(mobile,True)):
             ass=target/(cid+".ass")
-            ass.write_text(ass_text(cues,cfg["subtitle"],is_mobile),encoding="utf-8-sig")
+            ass.write_text(ass_text(cues,cfg["subtitle"],is_mobile,(width,height)),encoding="utf-8-sig")
             dest=target/(cid+("_mobile.mp4" if is_mobile else ".mp4"))
             run(["ffmpeg","-hide_banner","-loglevel","error","-n","-i",src,"-map","0:v:0","-map","0:a:0","-vf",f"ass={target.name}/{cid}.ass",*enc,"-c:a","copy","-movflags","+faststart",dest],cwd=task)
-            if abs(media_seconds(dest)-duration)>.30 or audio_hash(dest)!=audio:raise ValueError("draft duration or audio mismatch")
+            if video_size(probe(dest))!=(width,height) or abs(media_seconds(dest)-duration)>.30 or audio_hash(dest)!=audio:raise ValueError("draft duration or audio mismatch")
             target.joinpath(cid+".srt").write_text(srt.read_text(encoding="utf8"),encoding="utf8")
-        results.append(dict(c,output=str(src),source=meta.get("title",""),source_bv=meta.get("bv","")))
+        results.append(dict(c,video_dimensions=[width,height],output=str(src),source=meta.get("title",""),source_bv=meta.get("bv","")))
         standard.append(dict(id=cid,title=c.get("title",""),summary=c.get("summary",""),tags=c.get("tags",[]),duration=duration,output=str(std/(cid+".mp4")),audio_identical=True))
         mobiles.append(dict(id=cid,file=str(mobile/(cid+"_mobile.mp4")),duration=duration,audio_identical=True,cues_identical=True))
         drafts.append(dict(id=cid,title=c.get("title",""),description=c.get("summary",""),tags=c.get("tags",[]),duration=duration,source_start=c["start"],source_end=c["end"],video=str(std/(cid+".mp4")),cover=str(std/(cid+"_cover.jpg")),vertical_cover=str(std/(cid+"_cover_9x16.jpg")),publication_status="draft_not_approved"))
