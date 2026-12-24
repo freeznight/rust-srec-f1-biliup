@@ -104,6 +104,17 @@ class Tests(unittest.TestCase):
         with self.assertRaises((ValueError,self.c.Hold)):
             self.c.source(self.c.meta(self.sid))
 
+    def test_metadata_date_independent_of_windows_codepage(self):
+        from datetime import datetime
+        class AsciiFormatOnly(datetime):
+            def __format__(self, spec):
+                spec.encode('ascii')
+                return super().__format__(spec)
+        date=AsciiFormatOnly(2026,12,24,9,30)
+        with patch.object(self.p,'when',return_value=date):
+            args=self.p.arguments(self.c.meta(self.sid),[],"cover.jpg")
+        self.assertIn("2026\u5e7412\u670824\u65e5 09:30",args[args.index('--desc')+1])
+
     def test_multiple_rooms_exact_identity_and_source(self):
         extra=dict(streamer_id=str(uuid.uuid4()), name="Fixture2", room="https://example.invalid/second", since_ms=1000000)
         other=str(uuid.uuid4())

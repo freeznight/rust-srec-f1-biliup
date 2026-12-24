@@ -2,7 +2,7 @@
 
 **本地优先的直播内容生产流水线** | A local-first Windows pipeline for recorded livestreams, danmu rendering and guarded publishing.
 
-[架构](docs/architecture.md) · [更新记录](CHANGELOG.md) · [路线图](docs/roadmap.md) · [第三方组件](THIRD_PARTY_NOTICES.md)
+[架构](docs/architecture.md) · [更新记录](CHANGELOG.md) · [路线图](docs/roadmap.md) · [第三方组件](THIRD_PARTY_NOTICES.md) · [MIT](LICENSE)
 
 - **可复查的录播后处理**：时间轴合并、越界弹幕跳过并记账、可选降噪及轻量音量平衡、F1 动态弹幕和本地 Emoji。
 - **可靠投稿**：会话去重、文件完整性校验、B站回执对账；已开始的投稿不盲目重试。

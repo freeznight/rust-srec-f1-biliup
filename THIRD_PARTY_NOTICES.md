@@ -9,4 +9,4 @@ This repository integrates independently installed software; it does not redistr
 - Optional Twemoji artwork: see the attribution and upstream license link in README. Supply authorized assets locally; no platform sticker downloads or bundles.
 - Windows fonts are installed separately on supported systems.
 
-A license for original project code has not yet been selected by the repository owner. Public visibility is not by itself an open-source license. Review rights and license terms before redistributing code, binaries or assets.
+Original project code is licensed under MIT (see LICENSE). This does not relicense separately installed third-party components or external assets; review their respective license terms before redistribution.

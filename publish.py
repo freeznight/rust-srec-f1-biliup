@@ -244,7 +244,9 @@ def parts(s, path, folder, lim):
 
 def arguments(s, ps, img):
     cfg = settings()
-    desc = f"原主播：{s['name']}\n原标题：{s['original']}\n原直播间：{s['room']}\n{when(s['start_time']):%Y年%m月%d日 %H:%M} 开播（北京时间）。经授权转载，含原直播弹幕。\n录制编号 {s['id'][:12]}"
+    stamp = when(s["start_time"])
+    date_label = f"{stamp.year:04d}年{stamp.month:02d}月{stamp.day:02d}日 {stamp.hour:02d}:{stamp.minute:02d}"
+    desc = f"原主播：{s['name']}\n原标题：{s['original']}\n原直播间：{s['room']}\n{date_label} 开播（北京时间）。经授权转载，含原直播弹幕。\n录制编号 {s['id'][:12]}"
     return [
         "upload",
         "--submit",
