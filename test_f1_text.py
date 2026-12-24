@@ -7,6 +7,14 @@ def png():
     im=Image.new("RGBA",(20,20),(230,20,40,255))
     fp=io.BytesIO();im.save(fp,format="PNG");return fp.getvalue()
 
+class TimelineTests(unittest.TestCase):
+    def test_visible_indices_match_full_scan(self):
+        from f1_timeline import visible_indices
+        times=[0,0,1,2,4,24.9,25,25.1,48,49,51,100]
+        for t in [-.001,0,1,2,24.9,25,25.1,40,48,49,74,76,125,130]:
+            expected=[i for i,s in enumerate(times) if s <= t+1e-7 and t < s+25][-4:]
+            self.assertEqual(visible_indices(times,t),expected)
+
 class EmojiTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)

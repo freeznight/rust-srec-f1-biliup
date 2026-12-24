@@ -49,6 +49,7 @@ def ongoing():
                 "merge_sync.py",
                 "render_chat.py",
                 "merge_native.py",
+                "audio_native.py",
                 "render_native.py",
             )
             for x in args
@@ -124,7 +125,10 @@ def call(name, s, folder):
 
 def materialize(s, rec):
     sid = s["id"]
-    folder = Path(rec["folder"]) if rec["folder"] else OUT
+    base = OUT if s["streamer_id"] == settings()["streamer_id"] else OUT / "sessions" / sid
+    folder = Path(rec["folder"]) if rec["folder"] else base
+    require(folder.resolve().is_relative_to(OUT.resolve()), "output folder outside configured root")
+    folder.mkdir(parents=True, exist_ok=True)
     sync, f1, xml, tl = files(s, folder)
     if f1.exists():
         try:
@@ -148,6 +152,10 @@ def materialize(s, rec):
         sync.with_suffix(".partial.mp4"),
         f1.with_suffix(".partial.mp4"),
     ]
+    audio = folder / (s["stamp"] + "_audio_preprocessed.m4a")
+    receipt = audio.with_suffix(".json")
+    if audio.exists() != receipt.exists():
+        leftovers.append(audio if audio.exists() else receipt)
     reuse = False
     if sync.exists() and not (collision and folder == OUT):
         try:
@@ -172,6 +180,8 @@ def materialize(s, rec):
     if not sync.exists():
         call("merge_native.py", s, folder)
     probe(sync, s["duration"])
+    if settings().get("audio_preprocess", False) is True:
+        call("audio_native.py", s, folder)
     call("render_native.py", s, folder)
     return folder, verify(s, folder)
 
@@ -194,10 +204,27 @@ def check_pending():
             note(sid, "no automatic resubmission " + safe(e))
 
 
+def settled_source(sid):
+    deadline = time.monotonic() + 180
+    waiting = False
+    while True:
+        try:
+            return source(meta(sid))
+        except Hold as e:
+            if str(e) != 'source settling' or time.monotonic() >= deadline or paused():
+                raise
+            if not waiting:
+                note(sid, 'waiting for FLV/XML to settle')
+                waiting = True
+            time.sleep(5)
+
+
 def handle(rec):
     sid = rec["sid"]
     try:
-        s = source(meta(sid))
+        s = settled_source(sid)
+        if paused():
+            return
         if rec["status"] == "ready":
             folder = Path(rec["folder"])
             path = verify(s, folder)

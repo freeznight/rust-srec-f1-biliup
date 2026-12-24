@@ -1,9 +1,11 @@
 {
   "streamer_id": "",
+  "additional_rooms": [],
   "room": "",
   "name": "",
   "account_hash": "",
   "publish": false,
+  "audio_preprocess": true,
   "tid": 21,
   "max_part_seconds": 10680,
   "max_part_bytes": 15000000000,

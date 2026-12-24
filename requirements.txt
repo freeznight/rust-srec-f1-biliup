@@ -3,3 +3,5 @@ psutil>=5.9
 requests>=2.31
 regex>=2023.10.3
 fonttools>=4.51
+numpy>=1.26,<3
+scipy>=1.11,<2

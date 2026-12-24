@@ -4,7 +4,7 @@ import argparse, getpass, hashlib, json, re, sys
 from contextlib import closing
 from pathlib import Path
 import requests
-from core import DB, HOME, ROOT, OUT, FF, ro, settings, require, config_path, Hold
+from core import DB, HOME, ROOT, OUT, FF, ro, settings, require, config_path, Hold, authorized_rooms, meta
 
 
 def workflow():
@@ -22,15 +22,17 @@ def validate():
         "check database and media folders",
     )
     require(all((FF / file).is_file() for file in ("ffmpeg.exe", "ffprobe.exe")), "check FFmpeg")
+    require(type(cfg.get("audio_preprocess", False)) is bool, "audio_preprocess must be a JSON boolean")
     require(
         cfg.get("publish") is False or cfg.get("publish") is True, "publish must be a JSON boolean"
     )
     with closing(ro()) as db:
-        row = db.execute(
-            "select name,url from streamers where id=? and deleted_at is null",
-            (cfg["streamer_id"],),
-        ).fetchone()
-        require(row and tuple(row) == (cfg["name"], cfg["room"]), "streamer does not match")
+        for room in authorized_rooms().values():
+            row = db.execute(
+                "select name,url from streamers where id=? and deleted_at is null",
+                (room["streamer_id"],),
+            ).fetchone()
+            require(row and tuple(row) == (room["name"], room["room"]), "streamer does not match")
     if cfg["publish"]:
         require(
             config_path("biliup").is_file() and re.fullmatch("[0-9a-f]{64}", cfg["account_hash"]),
@@ -76,7 +78,7 @@ def api(action, sid):
         require(json.loads(saved) == dag, "readback mismatch")
         print("Global session workflow saved and verified.")
     else:
-        req = {"streamer_id": settings()["streamer_id"]}
+        req = {"streamer_id": meta(sid)["streamer_id"] if sid else settings()["streamer_id"]}
         if sid:
             req["session_id"] = sid
         result = request("POST", "pipeline/preview", req)

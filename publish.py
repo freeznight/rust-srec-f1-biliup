@@ -115,7 +115,7 @@ def reconcile(s, bv=None):
     require(
         a["title"] == s["title"]
         and a["copyright"] == 2
-        and settings()["room"] in a["source"]
+        and s["room"].rstrip("/") == a["source"].rstrip("/")
         and a["is_only_self"] == 0
         and a["tid"] == settings()["tid"],
         "remote metadata mismatch",
@@ -244,7 +244,7 @@ def parts(s, path, folder, lim):
 
 def arguments(s, ps, img):
     cfg = settings()
-    desc = f"原主播：{s['name']}\n原标题：{s['original']}\n原直播间：{cfg['room']}\n{when(s['start_time']):%Y年%m月%d日 %H:%M} 开播（北京时间）。经授权转载，含原直播弹幕。\n录制编号 {s['id'][:12]}"
+    desc = f"原主播：{s['name']}\n原标题：{s['original']}\n原直播间：{s['room']}\n{when(s['start_time']):%Y年%m月%d日 %H:%M} 开播（北京时间）。经授权转载，含原直播弹幕。\n录制编号 {s['id'][:12]}"
     return [
         "upload",
         "--submit",
@@ -254,7 +254,7 @@ def arguments(s, ps, img):
         "--copyright",
         "2",
         "--source",
-        cfg["room"],
+        s["room"],
         "--tid",
         str(cfg["tid"]),
         "--is-only-self",
@@ -291,6 +291,8 @@ def prepare(s, folder):
         "not ready or paused",
     )
     require(not matches(s), "existing similar title needs review")
+    latest = meta(sid)
+    require(latest["room"] == s["room"] and latest["title"] == s["title"] and settings()["publish"] is True, "room or publication setting changed")
     update(
         sid,
         "sending",
