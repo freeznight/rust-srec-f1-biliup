@@ -1,0 +1,19 @@
+{
+  "recording_ledger": "D:/Recorder/sessions.sqlite3",
+  "session_db": "D:/Recorder/srec.db",
+  "recording_roots": [
+    "D:/Recordings"
+  ],
+  "work_root": "D:/ClipWork",
+  "allowed_rooms": [],
+  "asr_model_dir": "D:/Models/FireRedASR2",
+  "vad_model": "D:/Models/silero_vad.onnx",
+  "asr_dependencies": "D:/PythonDeps/asr",
+  "align_model_dir": "D:/Models/Qwen3-ForcedAligner",
+  "align_dependencies": "D:/PythonDeps/align",
+  "render_profile": "clip_render_profile.example.json",
+  "provider": "cuda",
+  "render_encoder": "gpu",
+  "candidate_min_score": 0.9,
+  "stage_runtimes": {}
+}
