@@ -62,3 +62,8 @@
 !/docs/superpowers/specs/2026-12-24-native-resolution-design.md
 !/docs/superpowers/plans/
 !/docs/superpowers/plans/2026-12-24-native-resolution.md
+
+!/publish_contract.py
+!/test_publish_contract.py
+!/docs/publish-contract.md
+!/docs/v04-publish-contract-plan.md

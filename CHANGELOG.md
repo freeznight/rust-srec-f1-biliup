@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - v0.4
+
+- Add a dry-run publication intent, exact approved version/account/cover binding, durable once-only send reservation, and mock transport reconciliation. Real platform adapters and automated posting remain pending.
+
 ## v0.3.0 — 2026-12-25
 
 - Independent SQLite catalog and loopback review workbench: long recordings and clips, filtered pagination, immutable media versions, dry review decisions, per-platform receipt evidence.
