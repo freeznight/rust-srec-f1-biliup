@@ -1,4 +1,4 @@
-"""Render private standard/mobile review drafts; no publication code or account access."""
+"""Render private mobile-only review drafts; no publication code or account access."""
 import argparse,json,math,re,subprocess,sys,hashlib
 from pathlib import Path
 from asr_profile import stat_identity,require_idle_gpu,require_recorder_idle
@@ -82,7 +82,7 @@ def main():
     std=task/"short_subtitles";mobile=task/"short_subtitles_mobile_v2";plain=task/"clips"
     if any(q.exists() for q in (std,mobile,plain,task/"clip_results.json")):raise SystemExit("Render outputs already exist; use a new task/version")
     for q in (std,mobile,plain):q.mkdir()
-    results=[];standard=[];mobiles=[];drafts=[]
+    results=[];mobiles=[];drafts=[]
     for c in prepared["clips"]:
         require_recorder_idle(a.session_db)
         cid=c["id"]
@@ -95,22 +95,21 @@ def main():
         run(["ffmpeg","-hide_banner","-loglevel","error","-n","-ss",f"{c['start']:.3f}","-i",current,"-t",f"{duration:.3f}","-map","0:v:0","-map","0:a:0","-vf",f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1",*enc,"-c:a","aac","-b:a","128k","-movflags","+faststart",src])
         if video_size(probe(src))!=(width,height):raise ValueError("clip dimensions mismatch")
         audio=audio_hash(src)
-        for target,is_mobile in ((std,False),(mobile,True)):
+        for target,is_mobile in ((mobile,True),):
             ass=target/(cid+".ass")
             ass.write_text(ass_text(cues,cfg["subtitle"],is_mobile,(width,height)),encoding="utf-8-sig")
             dest=target/(cid+("_mobile.mp4" if is_mobile else ".mp4"))
             run(["ffmpeg","-hide_banner","-loglevel","error","-n","-i",src,"-map","0:v:0","-map","0:a:0","-vf",f"ass={target.name}/{cid}.ass",*enc,"-c:a","copy","-movflags","+faststart",dest],cwd=task)
             if video_size(probe(dest))!=(width,height) or abs(media_seconds(dest)-duration)>.30 or audio_hash(dest)!=audio:raise ValueError("draft duration or audio mismatch")
             target.joinpath(cid+".srt").write_text(srt.read_text(encoding="utf8"),encoding="utf8")
-        results.append(dict(c,video_dimensions=[width,height],output=str(src),source=meta.get("title",""),source_bv=meta.get("bv","")))
-        standard.append(dict(id=cid,title=c.get("title",""),summary=c.get("summary",""),tags=c.get("tags",[]),duration=duration,output=str(std/(cid+".mp4")),audio_identical=True))
+        results.append(dict(c,video_dimensions=[width,height],output=str(mobile/(cid+"_mobile.mp4")),source=meta.get("title",""),source_bv=meta.get("bv","")))
         mobiles.append(dict(id=cid,file=str(mobile/(cid+"_mobile.mp4")),duration=duration,audio_identical=True,cues_identical=True))
-        drafts.append(dict(id=cid,title=c.get("title",""),description=c.get("summary",""),tags=c.get("tags",[]),duration=duration,source_start=c["start"],source_end=c["end"],video=str(std/(cid+".mp4")),cover=str(std/(cid+"_cover.jpg")),vertical_cover=str(std/(cid+"_cover_9x16.jpg")),publication_status="draft_not_approved"))
+        drafts.append(dict(id=cid,title=c.get("title",""),description=c.get("summary",""),tags=c.get("tags",[]),duration=duration,source_start=c["start"],source_end=c["end"],video=str(mobile/(cid+"_mobile.mp4")),video_kind="mobile-v2",cover=str(std/(cid+"_cover.jpg")),vertical_cover=str(std/(cid+"_cover_9x16.jpg")),publication_status="draft_not_approved"))
     scripts=Path(__file__).resolve().parent
     run([sys.executable,"-X","utf8",scripts/"clip_cover_standard.py","--task",task,"--config",a.config.resolve(),"--label",a.label,"--output",std])
     run([sys.executable,"-X","utf8",scripts/"clip_cover_mobile.py","--task",task,"--config",a.config.resolve(),"--label",a.label,"--output",mobile/"platform_covers"])
     if stat_identity(current)!=render_identity or stat_identity(source)!=prepared["source_identity"]:raise ValueError("source changed while rendering")
     # Commit manifests only after actual output files, duration and covers exist.
-    output_json(task/"clip_results.json",results);output_json(std/"render_results.json",standard);output_json(mobile/"render_results.json",mobiles);output_json(task/"投稿资料.json",drafts)
+    output_json(task/"clip_results.json",results);output_json(mobile/"render_results.json",mobiles);output_json(task/"投稿资料.json",drafts)
     print(f"{len(drafts)} private review drafts verified; no upload")
 if __name__=="__main__":main()

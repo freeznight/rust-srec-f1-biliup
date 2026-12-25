@@ -27,6 +27,7 @@ def filters_form(tab,f):
     for k,label,ph in (("q","搜索","标题 / 关键词"),("streamer","主播","准确主播名称"),("day","日期","YYYY-MM-DD")):
         s+=f'<label>{label}<input name="{k}" value="{e(f.get(k,""))}" placeholder="{ph}"></label>'
     if tab=="clips":
+        s+='<label>显示<select name="view">'+''.join(f'<option value="{k}" {"selected" if f.get("view","ready")==k else ""}>{label}</option>' for k,label in (("ready","已渲染成品"),("candidate","未渲染候选"),("all","全部")))+'</select></label>'
         s+=f'<label>场次<input name=session value="{e(f.get("session",""))}" placeholder="会话 ID"></label><label>平台<select name=platform><option value="">全部</option>'
         for k in PLATFORMS:s+=f'<option value="{k}" {"selected" if f.get("platform")==k else ""}>{NAMES[k]}</option>'
         s+='</select></label><label>平台状态<select name=platform_state><option value="">全部</option>'
@@ -51,7 +52,7 @@ def list_page(cat,tab,f,token):
         for r in res["rows"]:
             chunks.append(f'<tr><td><b>{e(r["title"] or r["streamer"] or r["id"])}</b><div class=muted>{e(r["streamer"])}</div></td><td>{e(r["day"])}</td><td>{badge(r["status"])}</td><td>{e(r["bv"])}</td><td><a href="{e(link("/recording",id=r["id"]))}">详情</a> · <a href="{e(link("/",tab="clips",session=r["id"]))}">切片</a></td></tr>')
     else:
-        res=cat.list_clips(**q,session=f["session"],platform=f["platform"],platform_state=f["platform_state"],page=n)
+        res=cat.list_clips(**q,session=f["session"],platform=f["platform"],platform_state=f["platform_state"],page=n,view=f.get("view","ready"))
         chunks=[filters_form(tab,f),'<section class="box scroll">',pager(res,f),f'<form method=post action="/batch-review"><input type=hidden name=token value="{e(token)}"><table><thead><tr><th>切片与来源</th><th>时长</th><th>各平台历史证据</th><th>当前版本 / 批量选择</th></tr></thead><tbody>']
         ids=[r["id"] for r in res["rows"]];by={}
         if ids:
@@ -64,9 +65,13 @@ def list_page(cat,tab,f,token):
     if tab=="clips":chunks.append('<p class=muted>仅对选中的具体版本保存本地验收决定，不会执行投稿。</p><button name=state value=approved>批量确认</button> <button class=btn-secondary name=state value=returned>批量退回</button></form>')
     chunks.append(pager(res,f)+"</section>")
     return page("".join(chunks),tab)
-def clip_page(cat,cid,token):
+def clip_page(cat,cid,token,show_history=False):
     r=cat.detail(cid);out=[f'<a href="/?tab=clips">← 短视频库</a><h2>{e(r["title"])}</h2><div class="box"><div class=muted>{e(r["session_title"] or r["batch"])} · {e(r["day"])} · 来源时间 {e(r["start"])}–{e(r["end"])} 秒</div><p>{e(r["description"])}</p>{platform_badges(r["receipts"])}</div>']
+    history_count=sum(not v["current"] for v in r["versions"])
+    if history_count:
+        out.append(f'<p class="muted"><a href="{e(link("/clip",id=cid,history=None if show_history else 1))}">{"收起历史版本" if show_history else f"查看 {history_count} 个历史版本（仅归档）"}</a></p>')
     for v in r["versions"]:
+        if not v["current"] and not show_history:continue
         review=v["review"] or {};rev=review.get("revision",0)
         out.append(f'<section class=box><h2>{e(v["kind"])} {badge(review.get("state","待验收"))} <small class=muted>{"当前版本" if v["current"] else "历史版本"}</small></h2><div class=grid><div>')
         video=next((a for a in v["assets"] if a["kind"]=="video"),None)
@@ -131,9 +136,9 @@ def make_handler(db,roots,port,token):
                 with closing(Catalog(db,roots)) as cat:
                     if u.path=="/":
                         tab="recordings" if a.get("tab")=="recordings" else "clips"
-                        f={k:a.get(k,"")[:500] for k in ("q","streamer","day","session","platform","platform_state","status")};f.update(tab=tab,page=max(1,int(a.get("page",1))))
+                        f={k:a.get(k,"")[:500] for k in ("q","streamer","day","session","platform","platform_state","status")};f.update(tab=tab,page=max(1,int(a.get("page",1))),view=a.get("view") or "ready")
                         return self.reply(list_page(cat,tab,f,token))
-                    if u.path=="/clip":return self.reply(clip_page(cat,a.get("id",""),token))
+                    if u.path=="/clip":return self.reply(clip_page(cat,a.get("id",""),token,a.get("history")=="1"))
                     if u.path=="/recording":return self.reply(recording_page(cat,a.get("id",""),token))
                     if u.path=="/asset":return self.file(cat.asset(a.get("id","")))
                     if u.path=="/recording-media":

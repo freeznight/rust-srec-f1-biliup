@@ -106,9 +106,11 @@ class Catalog:
         for r in self.c.execute(f"""select * from (select *,row_number() over(partition by clip_id,platform order by priority desc,seq desc) rn
  from receipts where clip_id in ({marks})) where rn=1""",ids):out.setdefault(r["clip_id"],[]).append(dict(r))
         return out
-    def list_clips(self,q="",streamer="",day="",session="",platform="",platform_state="",page=1,limit=30):
+    def list_clips(self,q="",streamer="",day="",session="",platform="",platform_state="",page=1,limit=30,view="all"):
         if platform and platform not in PLATFORMS:raise ValueError("bad platform")
+        if view not in ("all","ready","candidate"):raise ValueError("bad clip view")
         page=max(1,int(page));limit=min(100,max(1,int(limit)));w=[];args=[]
+        if view!="all":w.append(("not " if view=="candidate" else "")+"exists(select 1 from versions v where v.clip_id=c.id and v.current=1)")
         if q:w.append("(c.title like ? escape '\\' or c.description like ? escape '\\' or s.title like ? escape '\\')");args.extend([like(q)]*3)
         for key,val in (("s.streamer",streamer),("c.day",day),("c.session_id",session)):
             if val:w.append(key+"=?");args.append(val)

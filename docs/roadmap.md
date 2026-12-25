@@ -2,10 +2,10 @@
 
 **v0.2:** stabilized recording and post-processing. The read-only monitor is a preview, not a complete content-management application.
 
-**v0.3:** unified catalog, review workspace and optional AI clipping. [Catalog/workbench development preview](catalog.md) implemented; independent posting and automated clipping remain pending.
+**v0.3:** unified catalog, review workspace and optional AI clipping. [Catalog/workbench](catalog.md) and [optional local AI clipping](ai-clips.md) implemented; semantic selection remains explicit and independent multi-platform posting remains pending.
 
-- [ ] P0 Unified catalog: session → clip → render version → per-platform receipt; idempotent legacy import.
-- [ ] P0 Content workspace: recording/clip tabs, date/streamer/session/status/keyword filters, pagination and lazy previews; persistent review and batch selection.
+- [x] P0 Unified catalog: session → clip → render version → per-platform receipt; idempotent legacy import.
+- [x] P0 Content workspace: recording/clip tabs, date/streamer/session/status/keyword filters, pagination and lazy previews; persistent review and batch selection.
 - [ ] P0 Independent platform states and receipts; revisions must never overwrite original assets.
 - [ ] P0 Recoverable queues; ambiguous receipts prevent automatic duplicate uploads; storage/connection failures surfaced with actionable status.
 - [ ] P0 Configurable resource roots, disk capacity checks, safe archive/retention.
@@ -24,4 +24,4 @@
 
 Performance target for the future catalog: synthetic 1,000 sessions and 10,000 clips; paginated queries, persistent selection, no full re-render per poll. Publish measured results, not claims in advance.
 
-[Optional AI stage preview](ai-clips.md) implements the local-only pipeline interfaces. GPU integration and semantic-review quality gate remain pending.
+[Optional AI stage preview](ai-clips.md) implements local CUDA stages and explicit semantic-review gating. Machine-specific full-session validation remains important. Next: dynamic subtitle-width checks, cover crop safe areas, and optional ASR runtime scheduling improvements.
