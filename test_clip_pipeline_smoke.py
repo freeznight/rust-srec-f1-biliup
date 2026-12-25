@@ -20,7 +20,9 @@ class PipelineSmoke(unittest.TestCase):
    self.assertIn(',35,85,410,1',(task/'short_subtitles_mobile_v2'/'clip01.ass').read_text(encoding='utf-8-sig'))
    draft=json.loads((task/'投稿资料.json').read_text(encoding='utf8'))[0]
    self.assertEqual(draft['video_kind'],'mobile-v2')
-   self.assertEqual(Path(draft['video']),task/'short_subtitles_mobile_v2'/'clip01_mobile.mp4')
+   # Windows CI may expose the same temporary folder through an 8.3 alias.
+   # Compare existing file identity, not path spelling; a missing or different file still fails.
+   self.assertTrue(Path(draft['video']).samefile(task/'short_subtitles_mobile_v2'/'clip01_mobile.mp4'))
    with Image.open(task/'short_subtitles'/'clip01_cover.jpg') as im:self.assertEqual(im.size,(1280,720))
    with Image.open(task/'short_subtitles_mobile_v2'/'platform_covers'/'clip01_cover_3x4.jpg') as im:self.assertEqual(im.size,(1080,1440))
    with Image.open(task/'short_subtitles_mobile_v2'/'platform_covers'/'clip01_cover_4x3.jpg') as im:self.assertEqual(im.size,(1440,1080))
