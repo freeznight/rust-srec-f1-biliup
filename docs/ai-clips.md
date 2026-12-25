@@ -47,3 +47,7 @@ Example (use your own compatible environments):
   }
 }
 ```
+
+### Native dimensions
+
+Both review-video variants retain the actual synchronized/F1 resolution. The two inputs must have matching dimensions. Subtitle coordinates keep the approved relative font height and margin, with the script width matching the picture aspect ratio. Mobile cover crop coordinates use the reference 720 × 1280 layout scaled to the actual frame; cover output dimensions remain unchanged.

@@ -56,3 +56,9 @@
 !/test_clip_queue.py
 !/test_clip_pipeline_smoke.py
 !/docs/ai-clips.md
+!/video_geometry.py
+!/docs/superpowers/
+!/docs/superpowers/specs/
+!/docs/superpowers/specs/2026-12-24-native-resolution-design.md
+!/docs/superpowers/plans/
+!/docs/superpowers/plans/2026-12-24-native-resolution.md

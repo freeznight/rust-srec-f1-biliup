@@ -17,6 +17,7 @@ from core import (
     verify,
     files,
     probe,
+    source_canvas,
     note,
     safe,
     settings,
@@ -156,10 +157,11 @@ def materialize(s, rec):
     receipt = audio.with_suffix(".json")
     if audio.exists() != receipt.exists():
         leftovers.append(audio if audio.exists() else receipt)
+    expected_size=source_canvas(s["files"])
     reuse = False
     if sync.exists() and not (collision and folder == OUT):
         try:
-            probe(sync, s["duration"])
+            probe(sync, s["duration"],expected_size=expected_size)
             reuse = True
         except Exception:
             pass
@@ -179,7 +181,7 @@ def materialize(s, rec):
     require(shutil.disk_usage(OUT).free > required, "disk space low")
     if not sync.exists():
         call("merge_native.py", s, folder)
-    probe(sync, s["duration"])
+    probe(sync, s["duration"],expected_size=expected_size)
     if settings().get("audio_preprocess", False) is True:
         call("audio_native.py", s, folder)
     call("render_native.py", s, folder)

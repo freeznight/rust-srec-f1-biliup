@@ -180,7 +180,7 @@ def cover(s, path, folder):
 
 def parts(s, path, folder, lim):
     b, t, n = lim
-    actual = probe(path, s["duration"])
+    actual,dimensions = probe(path, s["duration"],return_size=True)
     count = math.ceil(max(path.stat().st_size / b, actual / t))
     if count <= 1:
         return [path]
@@ -211,7 +211,7 @@ def parts(s, path, folder, lim):
     )
     ps = sorted(folder.glob("*_P*.mp4"))
     require(len(ps) == count and all(x.stat().st_size <= b for x in ps), "part size/count")
-    ds = [probe(x, s["duration"] / count, 40) for x in ps]
+    ds = [probe(x, s["duration"] / count, 40,expected_size=dimensions) for x in ps]
     require(max(ds) <= t and abs(sum(ds) - actual) < 0.35 * len(ps), "split timing")
 
     def counts(p):

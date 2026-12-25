@@ -17,7 +17,7 @@ def fixture():
         root = home / "media"
         out = root / "out"
         out.mkdir(parents=True)
-        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure", "f1_text", "f1_timeline", "danmu_bounds", "audio_preprocess", "audio_native", "encoding_f1"):
+        for f in ("core", "publish", "worker", "render_native", "merge_native", "configure", "f1_text", "f1_timeline", "danmu_bounds", "audio_preprocess", "audio_native", "encoding_f1", "video_geometry"):
             if not (base / (f + ".py")).exists():
                 continue
             shutil.copyfile(base / (f + ".py"), home / (f + ".py"))
