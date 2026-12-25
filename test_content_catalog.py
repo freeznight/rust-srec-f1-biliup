@@ -99,6 +99,19 @@ class CatalogTests(unittest.TestCase):
         r=next(x for x in self.c.detail(CLIP)['receipts'] if x['platform']=='douyin')
         self.assertIsNone(r['version_id'])
 
+    def test_mobile_only_draft_exposes_single_current_version_for_all_platforms(self):
+        self.import_all()
+        cover=self.batch/'bili_cover.jpg';cover.write_bytes(b'cover')
+        write(self.batch/'投稿资料.json',[{'id':'clip01','title':'Mobile only','video':str(self.mobile),'video_kind':'mobile-v2','cover':str(cover),'duration':20}])
+        write(self.batch/'bili_approved_manifest.json',[{'id':'clip01','title':'Mobile only','video':str(self.mobile),'video_sha256':self.mh,'duration':20}])
+        write(self.batch/'bili_submission_ledger.json',{'clip01':{'status':'verified_submitted','sha256':self.mh,'cover_sha256':hashlib.sha256(cover.read_bytes()).hexdigest(),'bv':BV,'state':-30}})
+        self.import_all()
+        row=self.c.detail(CLIP); current=[v for v in row['versions'] if v['current']]
+        self.assertEqual([v['kind'] for v in current],['mobile-v2'])
+        self.assertIn('cover16',{a['kind'] for a in current[0]['assets']})
+        r=next(r for r in row['receipts'] if r['platform']=='bilibili')
+        self.assertEqual(r['version_id'],current[0]['id'])
+
     def test_malformed_manifest_preserves_prior_catalog(self):
         self.import_all()
         original=self.c.detail(CLIP)['title']

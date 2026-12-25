@@ -2,7 +2,7 @@
 
 **本地优先的直播内容生产流水线** | A local-first Windows pipeline for recorded livestreams, danmu rendering and guarded publishing.
 
-[架构](docs/architecture.md) · [更新记录](CHANGELOG.md) · [路线图](docs/roadmap.md) · [第三方组件](THIRD_PARTY_NOTICES.md) · [MIT](LICENSE)
+[架构](docs/architecture.md) · [本地内容工作台](docs/catalog.md) · [AI 切片](docs/ai-clips.md) · [更新记录](CHANGELOG.md) · [路线图](docs/roadmap.md) · [第三方组件](THIRD_PARTY_NOTICES.md) · [MIT](LICENSE)
 
 - **可复查的录播后处理**：时间轴合并、越界弹幕跳过并记账、可选降噪及轻量音量平衡、F1 动态弹幕和本地 Emoji。
 - **可靠投稿**：会话去重、文件完整性校验、B站回执对账；已开始的投稿不盲目重试。
@@ -11,8 +11,8 @@
 | 模块 | 当前范围 |
 |---|---|
 | 自动录播后处理与 B 站投稿 | v0.2 整理版；默认只在本地处理 |
-| Studio 状态页 | 只读预览，暂非完整内容工作台 |
-| AI 转写、对齐、高光切片、字幕和封面 | 已有本地实验；下一阶段整合 |
+| Studio / 内容工作台 | v0.3 本地目录、分页筛选、版本绑定审核；原只读 Studio 保留 |
+| AI 转写、对齐、高光切片、字幕和封面 | v0.3 可选本地流程；需要用户安装模型并审核候选 |
 | 抖音、快手适配 | 实验中；尚非正式发行功能 |
 
 **English:** The recorder remains independent. After a closed session, this project validates segment boundaries, merges synchronized media, optionally preprocesses audio, renders F1 danmu, and can submit authorized recordings through a separately installed Bilibili uploader. Public submission is disabled by default.
@@ -24,7 +24,7 @@ Rust-Srec 在一场直播结束时把会话 ID 交给本机队列。程序按分
 ## 运行条件
 
 - Windows 10/11、Python 3.11+、FFmpeg 和 FFprobe。需有 libx264、AAC 以及微软雅黑常规与粗体字体。
-- 对接 Rust-Srec Desktop 0.9.1 本地服务，默认 7219 端口。输入为同名 FLV 和 XML，输出固定为竖屏 720×1280、H.264 CRF 15。时间按北京时间。
+- 对接 Rust-Srec Desktop 0.9.1 本地服务，默认 7219 端口。输入为同名 FLV 和 XML，输出保留实际源画面尺寸；混合尺寸取最大实际画布，等比缩放与填充，H.264 CRF 15。时间按北京时间。
 - 自动投稿适配 biliup CLI 1.3.8。使用“生活·日常”分区 21，适用于该分区的已授权直播录像。若账号无任何历史稿件，程序会因不能辨别空列表与解析异常而停在投稿前。
 - 处理盘至少预留 20 GiB 和分段体积六倍中的较大值。分 P 需要额外空间。既有输出与中断文件会保留。
 
@@ -72,6 +72,12 @@ python -X utf8 studio_preview.py --clips-root "D:/ClipWork"
 ```
 
 访问 `http://127.0.0.1:7221/`。可不提供切片目录；默认读取本项目的 `sessions.sqlite3`，只读、无公开投稿或配置写入控制。每类展示最近100条，手动刷新。它不是未来的可编辑验收工作台，也不支持跨平台投稿状态同步。
+
+## v0.3 可选内容工作台与 AI 切片
+
+- [统一目录与本地验收工作台](docs/catalog.md)：分开长录播、已渲染短片和未渲染候选；查看当前版本，历史归档仍可访问。
+- [可选本地转写与切片](docs/ai-clips.md)：显式允许名单、录制优先、本地模型/独立运行时、语义选择与私有审核；只生成一份 Mobile 安全区字幕成品，分平台封面独立。
+- 公开投稿仍需明确授权。工作台验收本身不会上传作品；抖音/快手自动投稿不属于此版本。
 
 ## 启用公开投稿
 

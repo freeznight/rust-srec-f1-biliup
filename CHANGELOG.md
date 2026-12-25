@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — v0.3
+
+- Independent SQLite catalog and loopback review workbench: long recordings and clips, filtered pagination, immutable media versions, dry review decisions, per-platform receipt evidence.
+- Optional local ASR/VAD, explicit semantic selections, aligner and guarded pipeline with per-stage Python/CUDA runtimes; no automatic publishing or model downloads.
+- Preserve native recording and clip dimensions; scale overlays and subtitle coordinates proportionally.
+- Render one mobile-safe subtitle video for all platform drafts; generate covers separately. Default to rendered current clips; candidates and archived versions remain accessible, including old Standard assets.
+
 ## v0.2.0 — 2026-12-24
 
 - Skip finite out-of-segment danmu in derivative output; keep source FLV/XML unmodified and record rejected timestamps in the timeline. Malformed timestamps remain errors.

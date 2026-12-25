@@ -14,10 +14,16 @@ class PipelineSmoke(unittest.TestCase):
    put('transcript.json',[dict(i=0,start=.2,end=3.4,text='Synthetic review')]);put('selection.json',[dict(id='clip01',first_i=0,last_i=0,title='Demo',summary='Synthetic',tags=[])])
    subprocess.run([sys.executable,'-X','utf8',str(root/'clip_prepare.py'),'--task',str(task),'--selection',str(task/'selection.json'),'--coarse'],check=True)
    subprocess.run([sys.executable,'-X','utf8',str(root/'clip_render.py'),'--task',str(task),'--config',str(root/'clip_render_profile.example.json'),'--label','Synthetic demo','--encoder','cpu'],check=True)
-   self.assertIn('PlayResX: 725',(task/'short_subtitles'/'clip01.ass').read_text(encoding='utf-8-sig'))
+   self.assertFalse((task/'short_subtitles'/'clip01.mp4').exists())
+   self.assertFalse((task/'short_subtitles'/'clip01.ass').exists())
+   self.assertIn('PlayResX: 725',(task/'short_subtitles_mobile_v2'/'clip01.ass').read_text(encoding='utf-8-sig'))
+   self.assertIn(',35,85,410,1',(task/'short_subtitles_mobile_v2'/'clip01.ass').read_text(encoding='utf-8-sig'))
+   draft=json.loads((task/'投稿资料.json').read_text(encoding='utf8'))[0]
+   self.assertEqual(draft['video_kind'],'mobile-v2')
+   self.assertEqual(Path(draft['video']),task/'short_subtitles_mobile_v2'/'clip01_mobile.mp4')
    with Image.open(task/'short_subtitles'/'clip01_cover.jpg') as im:self.assertEqual(im.size,(1280,720))
    with Image.open(task/'short_subtitles_mobile_v2'/'platform_covers'/'clip01_cover_3x4.jpg') as im:self.assertEqual(im.size,(1080,1440))
    with Image.open(task/'short_subtitles_mobile_v2'/'platform_covers'/'clip01_cover_4x3.jpg') as im:self.assertEqual(im.size,(1440,1080))
-   for v in (task/'short_subtitles'/'clip01.mp4',task/'short_subtitles_mobile_v2'/'clip01_mobile.mp4',task/'clips'/'clip01.mp4'):
+   for v in (task/'short_subtitles_mobile_v2'/'clip01_mobile.mp4',task/'clips'/'clip01.mp4'):
     self.assertTrue(v.is_file());meta=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',str(v)]))
     self.assertEqual((meta['streams'][0]['width'],meta['streams'][0]['height']),(1088,1920))
