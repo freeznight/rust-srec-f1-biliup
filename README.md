@@ -10,9 +10,9 @@
 
 | 模块 | 当前范围 |
 |---|---|
-| 自动录播后处理与 B 站投稿 | v0.2 整理版；默认只在本地处理 |
+| 自动录播后处理与 B 站投稿 | v0.3 延续 v0.2 稳定流程；默认只在本地处理 |
 | Studio / 内容工作台 | v0.3 本地目录、分页筛选、版本绑定审核；原只读 Studio 保留 |
-| AI 转写、对齐、高光切片、字幕和封面 | v0.3 可选本地流程；需要用户安装模型并审核候选 |
+| AI 转写、对齐、高光切片、字幕和封面 | v0.3 实验性可选本地流程；需要用户安装模型并审核候选 |
 | 抖音、快手适配 | 实验中；尚非正式发行功能 |
 
 **English:** The recorder remains independent. After a closed session, this project validates segment boundaries, merges synchronized media, optionally preprocesses audio, renders F1 danmu, and can submit authorized recordings through a separately installed Bilibili uploader. Public submission is disabled by default.
@@ -128,12 +128,10 @@ emoji_assets/
 
 运行 `python -m unittest test_f1_text -v` 可进行离线表情测试。
 
-## v0.3 development preview
+## v0.3 release scope
 
-[Local content catalog and workbench](docs/catalog.md) adds indexed recording/clip libraries, independent platform receipt history, version-bound local reviews, pagination and protected media preview. The AI candidate pipeline and publishing adapters remain separate; this is not the full v0.3 release.
+This source release includes the local catalog/workbench and native-resolution recording outputs. [Optional local AI clipping](docs/ai-clips.md) remains experimental: room-scoped queue, resumable FireRed/VAD transcription, provisional candidate windows, explicit semantic selection, Qwen alignment and private platform-format rendering. Optional GPU environments and weights are user-supplied. Validate the optional pipeline on your device before enabling its watcher. No multi-platform publishing adapter or AI model is bundled.
 
-[Optional local AI clipping pipeline](docs/ai-clips.md) is a separate development preview: room-scoped queue, resumable FireRed/VAD transcription, provisional candidate windows, explicit semantic selection, Qwen alignment and private platform-format rendering. A short real-media GPU end-to-end smoke test has passed on Windows; longer recording/queue validation remains pending. No production watcher or uploader is enabled by default.
-
-### Native-resolution recording outputs (development)
+### Native-resolution recording outputs
 
 The merge canvas is chosen from actual segment dimensions (highest pixel area, even-sized for H.264). A homogeneous 720p or 1080p session retains its original dimensions; mixed segments are proportionally fitted to the largest original canvas with padding, never stretched. F1 danmu and subtitle layouts scale proportionally. Cover dimensions remain platform-specific. Re-encoding still uses the configured codecs/quality, so this is not lossless compression. Existing 720p outputs are not overwritten.
