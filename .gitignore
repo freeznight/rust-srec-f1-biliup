@@ -67,3 +67,7 @@
 !/test_publish_contract.py
 !/docs/publish-contract.md
 !/docs/v04-publish-contract-plan.md
+
+!/biliup_adapter.py
+!/test_biliup_adapter.py
+!/docs/biliup-adapter.md
