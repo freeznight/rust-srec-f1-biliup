@@ -13,7 +13,7 @@
 | 自动录播后处理与 B 站投稿 | v0.3 延续 v0.2 稳定流程；默认只在本地处理 |
 | Studio / 内容工作台 | v0.3 本地目录、分页筛选、版本绑定审核；原只读 Studio 保留 |
 | AI 转写、对齐、高光切片、字幕和封面 | v0.3 实验性可选本地流程；需要用户安装模型并审核候选 |
-| 抖音、快手适配 | 实验中；尚非正式发行功能 |
+| 抖音、快手适配 | [v0.4 投稿契约](docs/publish-contract.md)（仅本地 dry-run 与模拟传输；真实投稿适配待完成） |
 
 **English:** The recorder remains independent. After a closed session, this project validates segment boundaries, merges synchronized media, optionally preprocesses audio, renders F1 danmu, and can submit authorized recordings through a separately installed Bilibili uploader. Public submission is disabled by default.
 
