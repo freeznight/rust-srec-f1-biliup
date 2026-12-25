@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased — v0.3
+## v0.3.0 — 2026-12-25
 
 - Independent SQLite catalog and loopback review workbench: long recordings and clips, filtered pagination, immutable media versions, dry review decisions, per-platform receipt evidence.
-- Optional local ASR/VAD, explicit semantic selections, aligner and guarded pipeline with per-stage Python/CUDA runtimes; no automatic publishing or model downloads.
+- Experimental optional local ASR/VAD, explicit semantic selections, aligner and guarded pipeline with per-stage Python/CUDA runtimes; no automatic publishing or model downloads.
 - Preserve native recording and clip dimensions; scale overlays and subtitle coordinates proportionally.
 - Render one mobile-safe subtitle video for all platform drafts; generate covers separately. Default to rendered current clips; candidates and archived versions remain accessible, including old Standard assets.
 

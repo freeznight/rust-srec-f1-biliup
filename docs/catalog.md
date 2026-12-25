@@ -1,6 +1,6 @@
-# v0.3 Content workbench preview
+# v0.3 Content workbench
 
-This is an incremental, local-only development preview, not v0.3 general availability. It does not replace the recorder, clip renderer or uploader, and a review decision is not permission to publish.
+The v0.3 local-only workbench is a review and catalog tool, not a publishing controller. It does not replace the recorder, clip renderer or uploader, and a review decision is not permission to publish.
 
 ## Data model
 
