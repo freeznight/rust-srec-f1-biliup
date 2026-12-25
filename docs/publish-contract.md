@@ -1,7 +1,7 @@
 # Publication contract (v0.4 development)
 
 This is a local, dry-run-first protocol for extending the content workbench.
-It does not include a live platform adapter or modify the v0.3 recorder/uploader.
+It does not expose a live-send CLI or modify the v0.3 recorder/uploader. An [offline-tested Bilibili adapter](biliup-adapter.md) is available for explicitly authorized future integrations.
 The existing workbench's local approval is never a publication authorization.
 
 ## Prepare an intent
@@ -35,7 +35,7 @@ request ID and confirm rights and accurate source declaration.
 
 ## Trusted adapter boundary
 
-No real adapter implementation or live-send CLI is exposed. An integration must
+No live-send CLI is exposed; the optional biliup adapter has not been accepted against a real account. An integration must
 implement `platform`, `account_id`, `send(intent, files)` and
 `inspect(intent, known_remote_id)`. The adapter must independently verify the
 signed-in account and truthful declaration, reject unsupported mandatory covers,

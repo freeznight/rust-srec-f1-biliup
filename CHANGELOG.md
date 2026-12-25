@@ -2,7 +2,8 @@
 
 ## Unreleased - v0.4
 
-- Add a dry-run publication intent, exact approved version/account/cover binding, durable once-only send reservation, and mock transport reconciliation. Real platform adapters and automated posting remain pending.
+- Add a dry-run publication intent, exact approved version/account/cover binding, durable once-only send reservation, and mock transport reconciliation. Real platform acceptance and automated posting remain pending.
+- Add an opt-in Bilibili short-video adapter for separately installed biliup 1.3.8, offline-tested for category/account binding, once-only send and independent cover verification. No live acceptance or anonymous playback claim.
 
 ## v0.3.0 — 2026-12-25
 

@@ -24,10 +24,17 @@ def _label(value, name):
     return value.strip()
 
 
-def prepare(cat, version_id, platform, account_id, source):
+def prepare(cat, version_id, platform, account_id, source, options=None):
     """Build the exact proposed intent. Read-only; not authorization to publish."""
     if platform not in REQUIRED:
         raise ValueError("unsupported platform")
+    if options is None:
+        options = {}
+    if not isinstance(options, dict):
+        raise ValueError("invalid platform options")
+    if options and (platform != "bilibili" or set(options) != {"tid"}
+                    or type(options["tid"]) is not int or not 1 <= options["tid"] <= 65535):
+        raise ValueError("unsupported platform options")
     account_id = _label(account_id, "account identifier")
     source = _label(source, "source declaration")
     row = cat.c.execute("select * from versions where id=?", (version_id,)).fetchone()
@@ -50,7 +57,7 @@ def prepare(cat, version_id, platform, account_id, source):
     intent = dict(clip_id=clip_id, version_id=version_id, review_revision=review["revision"],
                   platform=platform, account_id=account_id, source=source,
                   visibility="public", title=review["title"], description=review["description"],
-                  tags=json.loads(review["tags"]), assets=assets)
+                  tags=json.loads(review["tags"]), assets=assets, options=dict(options))
     return dict(intent, request_id=digest(intent))
 
 
@@ -161,7 +168,7 @@ def submit(cat, ledger, intent, authorize_id, adapter, staging_root):
         raise ValueError("explicit exact request authorization required")
     _check_adapter(intent, adapter)
     def current():
-        return prepare(cat, intent["version_id"], intent["platform"], intent["account_id"], intent["source"])
+        return prepare(cat, intent["version_id"], intent["platform"], intent["account_id"], intent["source"], intent["options"])
     if current() != intent:
         raise ValueError("review or assets changed; prepare a fresh intent")
     if ledger.status(intent["clip_id"], intent["platform"]):
@@ -177,6 +184,10 @@ def submit(cat, ledger, intent, authorize_id, adapter, staging_root):
             if sha(dest) != a["sha256"]:
                 raise ValueError("staged bytes do not match authorized asset")
             files[role] = dest
+        # Optional read-only adapter preflight before a durable send reservation.
+        preflight = getattr(adapter, "preflight", None)
+        if preflight is not None:
+            preflight(json.loads(json.dumps(intent)), dict(files))
         # Serialize against catalog updates until the durable send reservation.
         with cat.c:
             cat.c.execute("begin immediate")
@@ -230,11 +241,12 @@ def main():
     parser.add_argument("--platform", choices=REQUIRED, required=True)
     parser.add_argument("--account", required=True, help="local non-secret account identifier")
     parser.add_argument("--source", required=True, help="truthful source declaration")
+    parser.add_argument("--bili-tid", type=int, help="explicit Bilibili category for the optional adapter")
     args = parser.parse_args()
     if not args.catalog.is_file():
         parser.error("existing catalog required")
     with closing(Catalog(args.catalog, args.media_root)) as cat:
-        print(json.dumps(prepare(cat, args.version, args.platform, args.account, args.source),
+        print(json.dumps(prepare(cat, args.version, args.platform, args.account, args.source, {"tid": args.bili_tid} if args.bili_tid is not None else {}),
                          ensure_ascii=False, indent=2))
 
 
