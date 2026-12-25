@@ -71,3 +71,7 @@
 !/biliup_adapter.py
 !/test_biliup_adapter.py
 !/docs/biliup-adapter.md
+
+!/matrixmedia_adapter.py
+!/test_matrixmedia_adapter.py
+!/docs/matrixmedia-adapter.md

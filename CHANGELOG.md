@@ -4,6 +4,7 @@
 
 - Add a dry-run publication intent, exact approved version/account/cover binding, durable once-only send reservation, and mock transport reconciliation. Real platform acceptance and automated posting remain pending.
 - Add an opt-in Bilibili short-video adapter for separately installed biliup 1.3.8, offline-tested for category/account binding, once-only send and independent cover verification. No live acceptance or anonymous playback claim.
+- Add an experimental external MatrixMedia/Douyin dual-cover transport, guarded by a separately verified account, binary SHA-256, exclusive session and fresh work-ID evidence. UI selection never establishes remote cover or public playback verification.
 
 ## v0.3.0 — 2026-12-25
 

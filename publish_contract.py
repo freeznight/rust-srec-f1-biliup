@@ -32,9 +32,12 @@ def prepare(cat, version_id, platform, account_id, source, options=None):
         options = {}
     if not isinstance(options, dict):
         raise ValueError("invalid platform options")
-    if options and (platform != "bilibili" or set(options) != {"tid"}
-                    or type(options["tid"]) is not int or not 1 <= options["tid"] <= 65535):
-        raise ValueError("unsupported platform options")
+    if options:
+        bili = (platform == "bilibili" and set(options) == {"tid"}
+                and type(options["tid"]) is int and 1 <= options["tid"] <= 65535)
+        dy = platform == "douyin" and options == {"declaration": "repost_outside"}
+        if not bili and not dy:
+            raise ValueError("unsupported platform options")
     account_id = _label(account_id, "account identifier")
     source = _label(source, "source declaration")
     row = cat.c.execute("select * from versions where id=?", (version_id,)).fetchone()
@@ -242,11 +245,16 @@ def main():
     parser.add_argument("--account", required=True, help="local non-secret account identifier")
     parser.add_argument("--source", required=True, help="truthful source declaration")
     parser.add_argument("--bili-tid", type=int, help="explicit Bilibili category for the optional adapter")
+    parser.add_argument("--douyin-declaration", choices=["repost_outside"], help="explicit truthful repost mode")
     args = parser.parse_args()
     if not args.catalog.is_file():
         parser.error("existing catalog required")
+    if args.bili_tid is not None and args.douyin_declaration is not None:
+        parser.error("choose one platform option")
+    options = ({"tid": args.bili_tid} if args.bili_tid is not None
+               else {"declaration": args.douyin_declaration} if args.douyin_declaration else {})
     with closing(Catalog(args.catalog, args.media_root)) as cat:
-        print(json.dumps(prepare(cat, args.version, args.platform, args.account, args.source, {"tid": args.bili_tid} if args.bili_tid is not None else {}),
+        print(json.dumps(prepare(cat, args.version, args.platform, args.account, args.source, options),
                          ensure_ascii=False, indent=2))
 
 
