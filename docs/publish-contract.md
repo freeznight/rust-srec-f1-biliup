@@ -1,7 +1,7 @@
 # Publication contract (v0.4 development)
 
 This is a local, dry-run-first protocol for extending the content workbench.
-It does not expose a live-send CLI or modify the v0.3 recorder/uploader. An [offline-tested Bilibili adapter](biliup-adapter.md) is available for explicitly authorized future integrations.
+It does not expose a live-send CLI or modify the v0.3 recorder/uploader. An [offline-tested Bilibili adapter](biliup-adapter.md) and [experimental MatrixMedia/Douyin boundary](matrixmedia-adapter.md) are available for explicitly authorized future integrations.
 The existing workbench's local approval is never a publication authorization.
 
 ## Prepare an intent
