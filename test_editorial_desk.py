@@ -117,3 +117,11 @@ class EditorialTests(unittest.TestCase):
         receipt=self.cat.latest([self.cid])[self.cid][0]
         self.assertEqual((receipt["version_id"],receipt["state"]),(r["version"],"creator_verified"))
         self.assertNotEqual(receipt["version_id"],self.d.items("demo")[0]["version"])
+
+    def test_unsent_changed_draft_blocks_previous_publication_intent(self):
+        self.draft.commit("demo",[self.row()])
+        r=self.d.items("demo")[0]
+        prior=prepare(self.cat,r["version"],"bilibili","account","source")
+        self.draft.store("demo",[self.row(state="skip",revision=r["revision"])])
+        with self.assertRaisesRegex(ValueError,"draft"):
+            prepare(self.cat,r["version"],"bilibili","account","source")

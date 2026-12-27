@@ -58,6 +58,8 @@ def prepare(cat, version_id, platform, account_id, source, options=None):
               (clip_id,version_id,review["revision"])).fetchone()
             if not binding or desk["version"]!=version_id:
                 raise ValueError("current explicitly submitted editorial revision required")
+            if cat.c.execute("select 1 from sqlite_master where type='table' and name='desk_drafts'").fetchone() and cat.c.execute("select 1 from desk_drafts where id=?",(clip_id,)).fetchone():
+                raise ValueError("unsubmitted editorial draft; submit or resolve edits before publication")
     # Historical data has no reliable account identity; fail closed rather than repost.
     if cat.c.execute("select 1 from receipts where clip_id=? and platform=? limit 1", (clip_id, platform)).fetchone():
         raise ValueError("existing platform receipt; reconcile outside new submission")
