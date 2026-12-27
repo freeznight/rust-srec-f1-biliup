@@ -37,3 +37,8 @@ class SubtitleSafety(unittest.TestCase):
         cfg=dict(font="Microsoft YaHei Bold",font_size=43,outline=3.2,mobile_safe_v2=dict(font_size=42,scale_x=94,margin_l=35,margin_r=85))
         _,limit=profile_width(cfg,(540,1280))
         self.assertLessEqual(limit,420)
+
+    def test_ass_safe_literal_uses_rendered_width(self):
+        from subtitle_safety import DEFAULT_PROFILE
+        measure,_=profile_width(DEFAULT_PROFILE)
+        self.assertEqual(measure("abc{}"+chr(92)),measure("abc"+chr(0xff5b)+chr(0xff5d)+chr(0xff3c)))

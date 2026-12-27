@@ -31,6 +31,7 @@ def profile_width(cfg, canvas=(720,1280)):
     font=_font(math.ceil(size))
     def measure(text):
         if "\n" in text or "\r" in text:raise ValueError("unexpected multiline subtitle")
+        text=text.translate({92:0xff3c,123:0xff5b,125:0xff5d})  # literal ASS replacements
         x0,_,x1,_=font.getbbox(text)
         return max(font.getlength(text),x1-min(0,x0))*scale/100+2*math.ceil(outline)
     return measure,limit
