@@ -3,6 +3,7 @@ import argparse,json,math,re,subprocess,sys,hashlib
 from pathlib import Path
 from asr_profile import stat_identity,require_idle_gpu,require_recorder_idle
 from clip_prepare import verify_source
+from subtitle_safety import profile_width
 from video_geometry import video_size,canvas_for_parts
 CID=re.compile(r"clip\d+\Z")
 def read_srt(s):
@@ -81,6 +82,15 @@ def main():
     enc=["-c:v","h264_nvenc","-preset","p5","-cq","18","-b:v","0"] if a.encoder=="gpu" else ["-c:v","libx264","-preset","veryfast","-crf","20","-threads","2"]
     std=task/"short_subtitles";mobile=task/"short_subtitles_mobile_v2";plain=task/"clips"
     if any(q.exists() for q in (std,mobile,plain,task/"clip_results.json")):raise SystemExit("Render outputs already exist; use a new task/version")
+    measure,limit=profile_width(cfg["subtitle"],(width,height))
+    # Preflight all cues before any output is created; even legacy prepared files
+    # must fit the actual render canvas and configured font.
+    for c in prepared["clips"]:
+        if not CID.fullmatch(c["id"]):raise ValueError("invalid clip id")
+        srt=task/"selected_subtitles"/(c["id"]+".srt")
+        if hashlib.sha256(srt.read_bytes()).hexdigest()!=c.get("subtitle_sha256"):raise ValueError("subtitle changed; prepare a new version")
+        if any(measure(t)>limit for _,_,t in read_srt(srt.read_text(encoding="utf8"))):
+            raise ValueError("subtitle exceeds mobile safe width; prepare a new aligned version")
     for q in (std,mobile,plain):q.mkdir()
     results=[];mobiles=[];drafts=[]
     for c in prepared["clips"]:

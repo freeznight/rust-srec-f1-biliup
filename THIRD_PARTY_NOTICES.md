@@ -5,7 +5,7 @@ This repository integrates independently installed software; it does not redistr
 - Rust-Srec: https://github.com/hua0512/rust-srec
 - FFmpeg: https://ffmpeg.org/legal.html
 - biliup: https://github.com/biliup/biliup
-- Python dependencies: Pillow, psutil, requests, regex, fonttools, NumPy, SciPy; see each upstream package's license.
+- Python dependencies: Pillow, psutil, requests, regex, fonttools, NumPy, SciPy, jieba; see each upstream package's license.
 - Optional Twemoji artwork: see the attribution and upstream license link in README. Supply authorized assets locally; no platform sticker downloads or bundles.
 - Windows fonts are installed separately on supported systems.
 

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased - v0.4
+## Unreleased - v0.4.1 rendering safety candidate
+
+- Measure subtitle widths against the mobile canvas; group actual aligned tokens, preserve punctuation and reject long unaligned lines. Preflight old subtitle receipts before rendering.
+- Measure cover title strokes and shadow bounds, keep Bilibili title/portrait within a central 4:3 crop, and constrain separate Douyin 3:4 and 4:3 covers.
+
+## v0.4 pre-release scope
 
 - Add a dry-run publication intent, exact approved version/account/cover binding, durable once-only send reservation, and mock transport reconciliation. Real platform acceptance and automated posting remain pending.
 - Add an opt-in Bilibili short-video adapter for separately installed biliup 1.3.8, offline-tested for category/account binding, once-only send and independent cover verification. No live acceptance or anonymous playback claim.

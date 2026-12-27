@@ -75,3 +75,9 @@
 !/matrixmedia_adapter.py
 !/test_matrixmedia_adapter.py
 !/docs/matrixmedia-adapter.md
+
+!/subtitle_safety.py
+!/cover_safety.py
+!/test_subtitle_safety.py
+!/test_cover_safety.py
+!/docs/night-render-safety-plan.md

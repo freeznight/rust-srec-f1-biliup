@@ -5,3 +5,4 @@ regex>=2023.10.3
 fonttools>=4.51
 numpy>=1.26,<3
 scipy>=1.11,<2
+jieba>=0.42.1,<0.43

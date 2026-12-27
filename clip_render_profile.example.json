@@ -15,9 +15,9 @@
         0.82
       ],
       "portrait_rect": [
-        815,
+        740,
         0,
-        465,
+        380,
         720
       ],
       "portrait_centering": [
@@ -26,10 +26,10 @@
       ],
       "background_blur": 42,
       "background_brightness": 0.28,
-      "main_font_size": 58,
-      "minimum_text_left": 68,
-      "main_text_top": 205,
-      "line_spacing": 90,
+      "main_font_size": 56,
+      "minimum_text_left": 205,
+      "main_text_top": 185,
+      "line_spacing": 82,
       "title_color": "#FFFFFF",
       "outline": 1
     },

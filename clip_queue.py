@@ -114,7 +114,7 @@ def run_once(profile):
                     for x in selected:
                         if prefix and not x["title"].startswith(prefix):x["title"]=prefix+x["title"]
                     final=task/"render_selection.json";atomic(final,selected)
-                    args=["--task",task,"--selection",final,"--model-dir",profile["align_model_dir"],"--session-db",profile["session_db"]]
+                    args=["--task",task,"--selection",final,"--model-dir",profile["align_model_dir"],"--session-db",profile["session_db"],"--config",profile["render_profile"]]
                     if profile.get("align_dependencies"):args+=["--dependencies",profile["align_dependencies"]]
                     call("clip_prepare.py",args)
                 call("clip_render.py",["--task",task,"--config",profile["render_profile"],"--f1-source",j["f1"],"--f1-timeline",j["timeline"],"--label",j["title"],"--encoder",profile.get("render_encoder","gpu"),"--session-db",profile["session_db"]])
