@@ -1,24 +1,27 @@
 """Prepare precise, review-only subtitle cues from explicit candidates and Qwen alignment."""
 import argparse,json,math,re,sys,time,hashlib
 from pathlib import Path
-from clip_candidates import validate_rows,validate_selection,build_cues
+from clip_candidates import validate_rows,validate_selection
+from subtitle_safety import group_aligned,profile_width,DEFAULT_PROFILE
 from asr_profile import stat_identity,require_idle_gpu,require_recorder_idle
+from video_geometry import video_size,canvas_for_parts
 
-def prepare_rows(rows,aligned,selected,duration):
+def prepare_rows(rows,aligned,selected,duration,profile=None,canvas=(720,1280)):
+    measure,limit=profile_width(profile or DEFAULT_PROFILE,canvas)
     rows=validate_rows(rows,duration);selected=validate_selection(rows,selected,duration);result=[]
     for c in selected:
         a,b=c["start"],c["end"];cues=[];quality={"coarse_segments":0,"zero_tokens":0,"outside_tokens":0}
         for r in rows[c["first_i"]:c["last_i"]+1]:
             z=aligned.get(r["i"],{})
             if z.get("text")!=r["text"] or z.get("start")!=r["start"] or z.get("end")!=r["end"]:z=dict(r,tokens=[])
-            q,qc=build_cues(z,a,b)
+            q,qc=group_aligned(z,a,b,measure,limit)
             quality["coarse_segments"]+=int(qc["coarse"]);quality["zero_tokens"]+=qc["zero_tokens"];quality["outside_tokens"]+=qc["outside_tokens"]
             for v in q:
                 if cues and v["start"]<cues[-1]["end"]:v=dict(v,start=cues[-1]["end"])
-                if v["end"]>v["start"]:cues.append(v)
-                elif cues:cues[-1]["text"]+=v["text"]
+                if round(v["end"]*100)>round(v["start"]*100):cues.append(v)
+                elif cues:raise ValueError("overlapping aligned segment has no valid cue duration")
                 else:raise ValueError("subtitle timing invalid")
-        result.append((dict(c,**quality,subtitle_cues=len(cues),publication_status="draft_not_approved"),cues))
+        result.append((dict(c,**quality,subtitle_cues=len(cues),max_width=round(max((measure(v["text"]) for v in cues),default=0),2),publication_status="draft_not_approved"),cues))
     return result
 
 def timecode(seconds):
@@ -80,7 +83,7 @@ def run_alignment(task,rows,selected,model_dir,dependencies,session_db=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--task",type=Path,required=True);p.add_argument("--selection",type=Path,required=True)
-    p.add_argument("--session-db",type=Path);p.add_argument("--model-dir",type=Path);p.add_argument("--dependencies",type=Path);p.add_argument("--coarse",action="store_true")
+    p.add_argument("--config",type=Path);p.add_argument("--session-db",type=Path);p.add_argument("--model-dir",type=Path);p.add_argument("--dependencies",type=Path);p.add_argument("--coarse",action="store_true")
     a=p.parse_args();task=a.task.resolve();meta=json.loads((task/"source.json").read_text(encoding="utf8"));verify_source(meta)
     duration=float(meta["probe"]["format"]["duration"]);rows=validate_rows(json.loads((task/"transcript.json").read_text(encoding="utf8")),duration)
     selected=validate_selection(rows,json.loads(a.selection.read_text(encoding="utf-8-sig")),duration)
@@ -90,7 +93,9 @@ def main():
     if a.coarse:aligned={}
     elif a.model_dir:aligned=run_alignment(task,rows,selected,a.model_dir,a.dependencies,a.session_db)
     else:p.error("explicit --model-dir or --coarse required")
-    results=prepare_rows(rows,aligned,selected,duration);out.mkdir();report=[]
+    profile=json.loads(a.config.read_text(encoding="utf8"))["subtitle"] if a.config else DEFAULT_PROFILE
+    canvas=canvas_for_parts([video_size(meta["probe"])]) if meta["probe"].get("streams") else (720,1280)
+    results=prepare_rows(rows,aligned,selected,duration,profile,canvas);out.mkdir();report=[]
     for c,cues in results:
         f=out/(c["id"]+".srt")
         with f.open("x",encoding="utf8") as fp:fp.write(srt_text(cues))
