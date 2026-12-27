@@ -79,20 +79,22 @@ def import_batch(cat,folder):
         cid=folder.name+"/"+i
         c=clips.get(i,{});d=drafts.get(i,{});a=approved.get(i,{});r=renders.get(i,{});m=mobile.get(i,{})
         row={**cand.get(i,{}),**c,**r,**d,**a};tags=row.get("tags")
-        cat.put_clip(dict(id=cid,batch=folder.name,local_id=i,session_id=session,title=txt(row.get("title")) or i,
-          description=txt(row.get("description")) or txt(row.get("summary")),tags=tags if isinstance(tags,list) and all(isinstance(t,str) for t in tags) else [],
-          duration=num(row.get("duration",row.get("seconds"))),start=num(row.get("source_start",row.get("start"))),end=num(row.get("source_end",row.get("end"))),day=day))
         mobile_only=d.get("video_kind")=="mobile-v2"
-        video=pick(a.get("video"),d.get("video"),r.get("output"),c.get("output"))
-        if video and not mobile_only:cat.put_version(cid,"standard",{"video":video,"cover16":row.get("cover"),"cover_vertical":row.get("vertical_cover"),"subtitle":str(Path(video).parent/(i+".srt"))})
-        if m:
-            mv=pick(m.get("file"),m.get("path"),m.get("output"))
-            assets={"video":mv,"cover3x4":str(folder/"short_subtitles_mobile_v2"/"platform_covers"/(i+"_cover_3x4.jpg")),"cover4x3":str(folder/"short_subtitles_mobile_v2"/"platform_covers"/(i+"_cover_4x3.jpg"))}
-            if mobile_only:
-                if not mv or Path(mv).resolve()!=Path(d["video"]).resolve():raise ValueError("mobile-only draft path does not match render")
-                assets.update(cover16=d.get("cover"),cover_vertical=d.get("vertical_cover"),subtitle=str(Path(mv).parent/(i+".srt")))
-            vid=cat.put_version(cid,"mobile-v2",assets)
-            if mobile_only and vid:cat.c.execute("update versions set current=0 where clip_id=? and kind='standard' and current=1",(cid,))
+        managed=cat.c.execute("select 1 from sqlite_master where type='table' and name='desk_items'").fetchone() and cat.c.execute("select 1 from desk_items where id=?",(cid,)).fetchone()
+        if not managed:
+            cat.put_clip(dict(id=cid,batch=folder.name,local_id=i,session_id=session,title=txt(row.get("title")) or i,
+              description=txt(row.get("description")) or txt(row.get("summary")),tags=tags if isinstance(tags,list) and all(isinstance(t,str) for t in tags) else [],
+              duration=num(row.get("duration",row.get("seconds"))),start=num(row.get("source_start",row.get("start"))),end=num(row.get("source_end",row.get("end"))),day=day))
+            video=pick(a.get("video"),d.get("video"),r.get("output"),c.get("output"))
+            if video and not mobile_only:cat.put_version(cid,"standard",{"video":video,"cover16":row.get("cover"),"cover_vertical":row.get("vertical_cover"),"subtitle":str(Path(video).parent/(i+".srt"))})
+            if m:
+                mv=pick(m.get("file"),m.get("path"),m.get("output"))
+                assets={"video":mv,"cover3x4":str(folder/"short_subtitles_mobile_v2"/"platform_covers"/(i+"_cover_3x4.jpg")),"cover4x3":str(folder/"short_subtitles_mobile_v2"/"platform_covers"/(i+"_cover_4x3.jpg"))}
+                if mobile_only:
+                    if not mv or Path(mv).resolve()!=Path(d["video"]).resolve():raise ValueError("mobile-only draft path does not match render")
+                    assets.update(cover16=d.get("cover"),cover_vertical=d.get("vertical_cover"),subtitle=str(Path(mv).parent/(i+".srt")))
+                vid=cat.put_version(cid,"mobile-v2",assets)
+                if mobile_only and vid:cat.c.execute("update versions set current=0 where clip_id=? and kind='standard' and current=1",(cid,))
         l=ledger.get(i,{})
         if isinstance(l,dict) and l:
             raw=txt(l.get("status"));rid=txt(l.get("bv"));rid=rid if BV.fullmatch(rid) else None

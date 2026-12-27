@@ -135,3 +135,7 @@ This source release includes the local catalog/workbench and native-resolution r
 ### Native-resolution recording outputs
 
 The merge canvas is chosen from actual segment dimensions (highest pixel area, even-sized for H.264). A homogeneous 720p or 1080p session retains its original dimensions; mixed segments are proportionally fitted to the largest original canvas with padding, never stretched. F1 danmu and subtitle layouts scale proportionally. Cover dimensions remain platform-specific. Re-encoding still uses the configured codecs/quality, so this is not lossless compression. Existing 720p outputs are not overwritten.
+
+### Optional editorial desk (v0.5 candidate)
+
+See [editorial review and receipt workflow](docs/editorial-desk.md). This loopback preview preserves decisions and draft edits, regenerates title-bearing covers and binds the explicitly submitted review to dry-run platform intents. Independent real-account acceptance is still required. No upload endpoint is enabled.

@@ -81,3 +81,15 @@
 !/test_subtitle_safety.py
 !/test_cover_safety.py
 !/docs/night-render-safety-plan.md
+
+!/editorial_review.py
+!/editorial_draft.py
+!/editorial_cover.py
+!/editorial_import.py
+!/editorial_receipts.py
+!/editorial_web_v2.py
+!/desk.js
+!/test_editorial_desk.py
+!/test_editorial_web.py
+!/docs/editorial-desk.md
+!/smoke_editorial_browser.py

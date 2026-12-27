@@ -45,6 +45,21 @@ def prepare(cat, version_id, platform, account_id, source, options=None):
     if not row or not row["current"] or row["kind"] != "mobile-v2" or not review or review["state"] != "approved":
         raise ValueError("current approved mobile version required")
     clip_id = row["clip_id"]
+    # A desk-managed item is eligible only via its explicit immutable submission,
+    # never via the generic workbench approval endpoint or an autosaved draft.
+    if cat.c.execute("select 1 from sqlite_master where type='table' and name='desk_items'").fetchone():
+        desk=cat.c.execute("select version from desk_items where id=?",(clip_id,)).fetchone()
+        if desk:
+            binding=cat.c.execute("""select a.* from desk_approvals a join desk_revisions r
+              on r.id=a.id and r.revision=a.revision
+              join desk_submissions s on s.id=a.submission_id
+              where a.id=? and a.version=? and a.catalog_revision=? and r.state='approved'
+              and r.revision=(select max(revision) from desk_revisions where id=a.id)""",
+              (clip_id,version_id,review["revision"])).fetchone()
+            if not binding or desk["version"]!=version_id:
+                raise ValueError("current explicitly submitted editorial revision required")
+            if cat.c.execute("select 1 from sqlite_master where type='table' and name='desk_drafts'").fetchone() and cat.c.execute("select 1 from desk_drafts where id=?",(clip_id,)).fetchone():
+                raise ValueError("unsubmitted editorial draft; submit or resolve edits before publication")
     # Historical data has no reliable account identity; fail closed rather than repost.
     if cat.c.execute("select 1 from receipts where clip_id=? and platform=? limit 1", (clip_id, platform)).fetchone():
         raise ValueError("existing platform receipt; reconcile outside new submission")

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased - v0.4.1 rendering safety candidate
+## Unreleased - v0.5 editorial desk candidate
+
+- Opt-in loopback single-submit editorial desk; title and notes, browser/server autosave, append-only draft and review history, title-bound cover regeneration, source-index refresh protection.
+- Immutable editorial submissions bind the exact current catalog review revision and publication manifest. Read-only ledger import binds platform receipts to their original assets and version. No automatic posting or production deployment.
+
+## v0.4.1 rendering safety candidate
 
 - Measure subtitle widths against the mobile canvas; group actual aligned tokens, preserve punctuation and reject long unaligned lines. Preflight old subtitle receipts before rendering.
 - Measure cover title strokes and shadow bounds, keep Bilibili title/portrait within a central 4:3 crop, and constrain separate Douyin 3:4 and 4:3 covers.
